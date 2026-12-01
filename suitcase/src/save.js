@@ -8,10 +8,15 @@
   function fresh(day,rand=Math.random){
     return {v:2,number:String(Math.floor(rand()*10000)).padStart(4,'0'),first:day,days:[],arrivals:[],opens:0,seconds:0,
       starts:0,finishes:0,ads:{mystery:0,double:0,extra:0,refresh:0,heart:0,express:0},sound:true,
-      trips:0,farthest:0,highest:0,bestScore:0,found:[],collection:[],daily:{},active:'story',story:null,dailyRun:null};
+      trips:0,farthest:0,highest:0,bestScore:0,found:[],collection:[],daily:{},active:'story',story:null,dailyRun:null,
+      tutorialDone:false,tutorial:null,sparkHintSeen:false};
   }
   function restore(old,day){
-    if(old?.v===2)return old;
+    if(old?.v===2){
+      old.tutorialDone??=Boolean(old.trips||old.story?.entered||old.starts||old.finishes);
+      old.sparkHintSeen??=Boolean(old.story?.index>2);
+      return old;
+    }
     const s=fresh(day);
     if(old?.v===1){
       for(const k of ['number','first','days','arrivals','opens','seconds','starts','finishes','sound']){
@@ -44,9 +49,14 @@
     }
     s.active='dailyRun';return s.dailyRun;
   }
-  const levelOf=t=>t.date?C.daily(t.date,t.extra):C.byId[t.route[t.index]];
+  function openLesson(s,index=0){
+    if(index===C.lessons.length){s.tutorialDone=true;s.tutorial=null;return;}
+    s.tutorial={index,lesson:true,phase:'pack',stickers:[],run:newBox(C.lessons[index])};
+  }
+  const levelOf=t=>t.lesson?C.lessons[t.index]:t.date?C.daily(t.date,t.extra):C.byId[t.route[t.index]];
   const options=t=>({starts:t.run.starts,stickers:t.stickers});
   function markStart(s,t){
+    if(t.lesson)return;
     if(!t.entered){t.entered=true;if(!t.date)s.trips++;}
     if(!t.date)s.farthest=Math.max(s.farthest,t.index+1);
     if(!t.run.started){t.run.started=true;s.starts++;}
@@ -59,6 +69,13 @@
     if(run.end)return run.end;
     if(t.phase!=='pack'||!R.complete(L,run.placed))return null;
     const r=R.evaluate(L,run.placed,options(t));
+    if(t.lesson){
+      const p=run.placed[L.lesson.piece],target=L.lesson.target;
+      if(p.x!==target.x||p.y!==target.y||p.r!==target.r||!r.stars)return null;
+      for(const id of r.discoveries)if(!s.found.includes(id))s.found.push(id);
+      run.end={score:r.score,combo:r.combo,stars:r.stars};
+      return run.end;
+    }
     markStart(s,t);s.finishes++;
     Object.assign(t,R.arrival(t,r));
     s.highest=Math.max(s.highest,r.combo);s.bestScore=Math.max(s.bestScore,r.score);
@@ -108,6 +125,6 @@
     t.run.starts[slot]=id;return true;
   }
   function cardTotal(t){return t.total+(!t.run.end?.stars?(t.run.end?.score||0):0);}
-  return {dateKey,dayNumber,fresh,restore,visit,startStory,openDaily,levelOf,options,markStart,settle,choose,retry,
+  return {dateKey,dayNumber,fresh,restore,visit,startStory,openDaily,openLesson,levelOf,options,markStart,settle,choose,retry,
     canAd,reward,selectStart,cardTotal};
 });

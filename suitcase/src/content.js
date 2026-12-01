@@ -31,6 +31,23 @@
     ['smell','durian','*','榴莲串门','谁把窗户关了？',-40,'隔壁没穿袜，大家眼冒金星。'],
     ['wake','clock','cat','吓飞胖橘','鱼呢？我的梦呢？',-50,'猫做的美梦最怕几点钟？']
   ].map(([id,a,b,name,line,points,clue])=>({id,a,b,name,line,points,clue}));
+  const reactionEffects={
+    chill:'汽水变冰爽，可接力给苹果',
+    feast:'胖橘吞鱼，占住鱼干的格子',
+    bump:'吃饱的胖橘把汽水顶起泡',
+    spritz:'冰爽或起泡的汽水接力给苹果',
+    slush:'冰块冻苹果，再接力',
+    coolfish:'冰块冻鱼干，再接力',
+    snack:'胖橘咬苹果，再接力',
+    ring:'闹钟把汽水摇起泡',
+    pillow:'胖橘抱住袜子，再接力',
+    wrap:'袜子封住榴莲，阻止熏晕',
+    hush:'冰块冻住闹钟，阻止吓猫',
+    muffle:'袜子套住闹钟，阻止吓猫',
+    platter:'苹果和鱼干互相接力',
+    smell:'邻居熏晕停传，每件扣 40 分',
+    wake:'胖橘吓懵停传，扣 50 分'
+  };
   const stickers=[
     ['crystal','双倍冰晶','冰块反应基础分 +80','❄'],
     ['fuse','加冰导火索','冰块反应额外 +1 连爆','ϟ',true],
@@ -44,20 +61,33 @@
     ['candy','幸运跳跳糖','收尾奖励为最高连爆 ×60 分','糖']
   ].map(([id,name,desc,icon,gold=false])=>({id,name,desc,icon,gold}));
   const stickerById=Object.fromEntries(stickers.map(s=>[s.id,s]));
-  function template(id,station,name,w,pockets,list,targets,pins=[],guide=null){
+  function template(id,station,name,w,pockets,list,targets,pins=[],guide=null,starterType=station===2?'sock':'ice'){
     const pieces=list.split(' ').map((type,i)=>({id:'p'+i,type}));
     const fixed=Object.fromEntries(pins.map(([i,x,y,r=0])=>['p'+i,{x,y,r}]));
     return {id,station,name,w,h:4,pockets,pieces,targets,fixed,guide,
-      starter:pieces.find(it=>it.type===(station===2?'sock':'ice')).id};
+      starter:pieces.find(it=>it.type===starterType).id};
   }
-  function tutorial(id,name,y,flipped){
+  function firstStation(id,name,y,flipped){
     const x=flipped?3:0,catX=flipped?0:2,singleX=flipped?2:1;
     const pockets=[[0,y===0?2:0,4,2],[flipped?0:3,y,1,1]];
     const guide={ice:[[singleX,y],[singleX,y+1]],apple:[[singleX,y+1],[singleX,y]],cat:[[catX,y,flipped?3:0]]};
     return template(id,1,name,4,pockets,'soda ice apple cat',[250,550,900],[[0,x,y]],guide);
   }
+  const lessons=[
+    lesson(1,'soda','ice soda',[[0,0,1]],[1,1,1],'挨着放，⚡会把劲儿传过去','挨着放就能接力'),
+    lesson(2,'apple','ice soda apple',[[0,0,1],[1,1,1]],[2,2,2],'被点亮的才会接着传，越往后分越高',
+      '被点亮的才会接着传',[3,2]),
+    lesson(3,'fish','cat fish soda',[[0,0,1],[2,3,1]],[1,1,1],'胖橘吃饱会变大，碰到新邻居','胖橘吃饱能碰到新邻居'),
+    lesson(4,'sock','ice soda durian sock apple',[[0,0,1],[1,1,1],[2,2,1],[4,1,3]],[3,3,1],
+      '臭榴莲会熏晕邻居，用袜子包住它','给榴莲套袜子，接力就通了')
+  ];
+  function lesson(index,type,list,pins,[piece,x,y],hint,takeaway,wrong){
+    const L=template('lesson-'+index,1,'新手旅行',4,[],list,[250,550,900],pins,
+      {[type]:[[x,y,0],...(wrong?[[...wrong,0]]:[])]},list.split(' ')[0]);
+    return {...L,lesson:{piece:'p'+piece,target:{x,y,r:0},wrong:wrong&&{x:wrong[0],y:wrong[1],r:0},hint,takeaway}};
+  }
   const pools=[
-    [tutorial('1a','冰镇出发',0,false),tutorial('1b','午后站台',2,true)],
+    [firstStation('1a','冰镇出发',0,false),firstStation('1b','午后站台',2,true)],
     [template('2a',2,'榴莲过安检',4,[[0,0,4,1],[0,1,2,1]],'sock durian cat clock ice soda',[450,1200,2100],[[5,0,3,1]]),
      template('2b',2,'袜子值班',4,[[0,3,4,1],[2,2,2,1]],'sock durian cat ice clock soda',[450,1200,2100],[[1,0,0,1]])],
     [template('3a',3,'海边野餐',4,[[0,0,4,1]],'ice soda cat fish apple clock sock apple',[800,2200,3800],[[1,3,1]]),
@@ -96,5 +126,5 @@
     return {...base,id:'daily',name:extra?'今日特快箱':'今日旅程',date,extra,pieces,
       targets:extra?[2500,4600,7200]:base.targets,initial:shuffle(stickers,pick).slice(0,2).map(s=>s.id),seed};
   }
-  return {items,reactions,stickers,stickerById,pools,levels,byId,random,itinerary,offers,daily};
+  return {items,reactions,reactionEffects,stickers,stickerById,pools,levels,byId,lessons,random,itinerary,offers,daily};
 });

@@ -138,12 +138,45 @@
     if(result.guards.length)beats.push({kind:'guard',events:result.guards});
     if(result.penalties.length)beats.push({kind:'block',events:result.penalties});
     beats.push({kind:'start',events:[]});
-    for(const events of result.waves)beats.push({kind:'wave',events});
-    const lengths=beats.map((_,i)=>Math.max(180,650*Math.pow(.84,i)));
-    const speed=Math.min(1,4170/lengths.reduce((n,v)=>n+v,0));
+    // Keep the opening branches together and give the final three reactions individual beats.
+    const tail=result.events.slice(-3);
+    for(const wave of result.waves){
+      const early=wave.filter(e=>!tail.includes(e));
+      if(early.length)beats.push({kind:'wave',events:early});
+      for(const e of wave.filter(e=>tail.includes(e)))beats.push({kind:'wave',events:[e],tail:tail.indexOf(e)+1});
+    }
+    const rollFor=Math.max(1500,Math.min(2500,1500+result.score/12));
+    const stampFor=460+result.stars*180;
+    const lengths=beats.map((b,i)=>b.tail?(result.combo>=5?910:720)+b.tail*135:
+      b.kind==='wave'?Math.max(550,780-i*30)+Math.min(180,(b.events.length-1)*60):b.kind==='start'?520:780);
+    const base=300+lengths.reduce((sum,n)=>sum+n,0)+rollFor+stampFor;
+    const minimum=result.combo>=15?Math.min(11600,10300+(result.combo-15)*350):0;
+    const extension=Math.max(0,minimum-base)/beats.length;
+    const cues=[];
     let time=300;
-    beats.forEach((beat,i)=>{beat.at=time;time+=lengths[i]*speed;beat.end=time;});
-    return {beats,rushAt:time,stampAt:time+480,duration:time+1380};
+    function floatTime(combo){
+      const level=Math.max(0,combo-1);
+      return 500+Math.min(14,level)*65+Math.max(0,level-14)*20;
+    }
+    for(const [i,beat] of beats.entries()){
+      const length=lengths[i]+extension;
+      beat.at=time;time+=length;beat.end=time;
+      beat.impactAt=beat.at+length*.35;
+      const scoreAt=beat.at+length*.68;
+      if(beat.kind==='start'){
+        cues.push({at:scoreAt,combo:result.startup?1:0,amount:result.startup,from:result.starts[0],until:scoreAt+floatTime(1)});
+      }
+      for(const [j,event] of beat.events.entries()){
+        const offset=Math.min(120,j*26);
+        cues.push({at:beat.impactAt+offset,effect:event.id,combo:event.combo});
+        const at=scoreAt+offset;
+        cues.push({at,event,combo:event.combo,amount:event.points+(event.branchBonus||0),until:at+floatTime(event.combo)});
+      }
+    }
+    cues.sort((a,b)=>a.at-b.at);
+    const rushAt=Math.max(time,...cues.filter(c=>c.amount).map(c=>c.until));
+    const stampAt=rushAt+rollFor;
+    return {beats,cues,rushAt,stampAt,duration:stampAt+stampFor};
   }
   // The first station has sewn-in outlines. A novice can release anywhere inside the case.
   function tutorialSnap(L,placed,it,x,y,r){

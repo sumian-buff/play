@@ -3,6 +3,19 @@
 })(this,function(){
   'use strict';
   const key='living-suitcase-v1';
+  const effects={
+    chill:[[580,870],.28,'sine',.52],feast:[[190,340],.18,'triangle',.65],
+    bump:[[130,250],.21,'triangle',.5],spritz:[[510,895,1320],.26,'sine',1.42],
+    slush:[[650,1040],.23,'triangle',.61],coolfish:[[485,620],.19,'sine',.75],
+    snack:[[290,570],.12,'triangle',.73],ring:[[620,1070,1540],.25,'triangle',.95],
+    pillow:[[280,440],.31,'sine',.83],wrap:[[360,720],.22,'sine',1.19],
+    hush:[[690,1040],.17,'triangle',.34],muffle:[[120,170],.16,'sine',.61],
+    platter:[[520,780],.25,'sine',1.27],smell:[[166,229],.32,'triangle',.69],
+    wake:[[780,1290,1920],.27,'triangle',1.1],breakfast:[[621,945],.25,'triangle',1.2],
+    tick:[[932],.055,'sine',.7],stamp:[[114,227],.15,'triangle',.48],
+    tier:[[830,1245,1660],.28,'sine',1.35],finish:[[104,261,523,659,784,1047],.77,'sine',.93],
+    latch:[[185,280],.14,'sine',1],drop:[[460,700],.14,'sine',1]
+  };
   function create(){
     const mini=typeof wx!=='undefined'&&typeof wx.createCanvas==='function';
     const canvas=mini?wx.createCanvas():document.getElementById('game');
@@ -83,27 +96,32 @@
     }
     function sound(name){
       try{
+        const [kind,detail,combo]=name.split(':');
         const step=name.startsWith('note')?Number(name.slice(4)):0;
-        const sample=Math.min(6,step),pitch=Math.pow(2,(step-sample)/12);
+        const sample=Math.min(6,step);
+        const fx=kind==='reaction'?detail:kind;
+        const pitch=Math.pow(2,(kind==='reaction'?Math.min(16,Number(combo)||0)*.28:kind==='tier'?Number(detail)*2:step-sample)/12);
         if(audioContext&&audioContext.state==='running'){
-          const melody=[392,494,587,698,784,988,1175],f=melody[sample]*pitch;
-          const tones=name==='finish'?[523,659,784,1047]:name==='latch'?[185,280]:name==='drop'?[460,700]:[f,f*2];
-          const duration=name==='finish'?.75:name==='latch'||name==='drop'?.14:.35;
+          const melody=[392,494,587,698,784,988,1175],f=melody[sample];
+          const [tones,duration,wave,glide]=effects[fx]||[[f,f*2],.20,'sine',1];
           const now=audioContext.currentTime;
+          const volume=fx==='finish'?.26:fx==='tick'?.045:.11;
           tones.forEach((hz,i)=>{
             const osc=audioContext.createOscillator(),gain=audioContext.createGain();
-            osc.frequency.value=hz;osc.type='sine';
-            gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.13/(i+1),now+.009);
+            osc.frequency.setValueAtTime(hz*pitch,now);
+            osc.frequency.exponentialRampToValueAtTime(hz*pitch*glide,now+duration);
+            osc.type=wave;
+            gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(volume/(i+1),now+.009);
             gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
             osc.connect(gain);gain.connect(audioContext.destination);osc.start(now);osc.stop(now+duration);
             osc.onended=()=>{osc.disconnect();gain.disconnect();};
           });
           return;
         }
-        const file=name.startsWith('note')?'note'+sample:name;
+        const file=name.startsWith('note')?'note'+sample:fx;
         let a=sounds[file];
         if(!a){a=mini?wx.createInnerAudioContext():new Audio();a.src='assets/'+file+'.wav';a.volume=.55;sounds[file]=a;}
-        if('playbackRate' in a){a.playbackRate=pitch;if('preservesPitch' in a)a.preservesPitch=false;}
+        if('playbackRate' in a){a.playbackRate=Math.min(2,pitch);if('preservesPitch' in a)a.preservesPitch=false;}
         if(mini){a.stop();a.play();}else{a.currentTime=0;const p=a.play();if(p)p.catch(()=>{});}
       }catch(_){}
     }
