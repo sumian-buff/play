@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fff5df">
+  <title>圆滚滚流水线</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: #fff5df; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none;
+      scroll-margin-top: env(safe-area-inset-top); scroll-margin-bottom: env(safe-area-inset-bottom); }
+  </style>
+</head>
+<body>
+  <canvas id="bakery" aria-label="圆滚滚流水线烘焙工坊。按住左上入口画传送带，接到右下礼盒。">需要支持 Canvas 的浏览器。</canvas>
+  <script src="src/rules.js"></script>
+  <script src="src/track.js"></script>
+  <script src="src/factory.js"></script>
+  <script src="src/paint.js"></script>
+  <script src="src/platform.js"></script>
+  <script src="src/menu.js"></script>
+  <script src="src/view.js"></script>
+  <script src="src/game.js"></script>
+  <script>BakeryGame.start(Platform.browser());</script>
+</body>
+</html>
+
