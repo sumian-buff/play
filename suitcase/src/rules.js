@@ -64,22 +64,31 @@
       const cells=contact(a,b);if(!cells)continue;
       b.safe=true;guards.push(edge(byId[shield],a,b,0,0,cells));
     }
+    const market=L.cityId==='market',bay=L.cityId==='bay';
+    for(const a of actors){
+      a.frost=L.frost?.some(([x,y])=>a.cells.some(([u,v])=>u===x&&v===y));
+      if(a.type==='clock'&&a.frost)a.safe=true;
+      if(a.type==='chili')a.safe=actors.some(b=>['ice','soda'].includes(b.type)&&contact(a,b));
+      if(bay&&a.type==='soda')a.bubbly=true;
+    }
     const penalties=[];
     for(const a of actors){
-      if(a.safe||!['clock','durian'].includes(a.type))continue;
+      if(a.safe||!['clock','durian','chili'].includes(a.type)||(market&&a.type!=='chili'))continue;
       for(const b of actors){
         if(a===b)continue;
         const smell=a.type==='durian'&&!has.has('bag');
         const wake=a.type==='clock'&&b.type==='cat'&&!has.has('ear');
-        if(!smell&&!wake)continue;
+        const burns=a.type==='chili'&&b.type==='cat';
+        if(!smell&&!wake&&!burns)continue;
         const cells=contact(a,b);if(!cells)continue;
-        const r=byId[smell?'smell':'wake'];
+        const r=byId[burns?'scorch':wake?'wake':b.type==='balloon'?'pop':'smell'];
         blocked.add(b.id);penalties.push(edge(r,a,b,r.points,0,cells));
       }
     }
     function activate(it){active.add(it.id);if(it.type==='soda'&&has.has('party'))it.bubbly=true;}
     for(const a of actors)if(starts.includes(a.id))activate(a);
-    const startup=active.size?50:0;
+    const startup=active.size?(options.startup||50):0;
+    let liftBonus=false;
     let combo=active.size?1:0,meal=false;
     function eligible(a,b){
       const types=pair(a.type,b.type);
@@ -87,6 +96,7 @@
       if(!r)return null;
       const cat=a.type==='cat'?a:b,soda=a.type==='soda'?a:b;
       if(r.id==='feast'&&blocked.has(cat.id))return null;
+      if(r.id==='skewer'&&!(market||has.has('bag')||(a.type==='durian'?a:b).safe))return null;
       if(r.id==='bump'&&!cat.fat)return null;
       if(r.id==='spritz'&&!soda.bubbly)return null;
       return r;
@@ -110,13 +120,18 @@
       for(const {a,b,r,cells} of proposals){
         if(a.eaten||b.eaten)continue;
         const icy=a.type==='ice'||b.type==='ice';
-        const base=r.points+(has.has('crystal')&&icy?80:0);
+        const coastal=bay&&[a,b].some(it=>it.type==='soda'||it.type==='balloon');
+        const base=r.points+(has.has('crystal')&&icy?80:0)+(coastal?40:0)+(a.frost||b.frost?50:0);
+        if(r.id==='lift'&&!liftBonus){combo++;liftBonus=true;}
+        if(market)for(const it of [a,b]){
+          if(!it.signUsed&&['clock','durian'].includes(it.type)){it.signUsed=true;combo++;}
+        }
         combo+=1+Number(has.has('boost')&&combo>=5)+Number(has.has('fuse')&&icy);
         const factor=meal&&has.has('food')?1.5:1;
         const e=edge(r,a,b,Math.round(base*combo*factor),combo,cells);
         e.base=base;e.factor=factor;
         used.add(e.key);activate(b);
-        if(['chill','ring','bump'].includes(r.id))(a.type==='soda'?a:b).bubbly=true;
+        if(['chill','ring','bump','lift','gulp'].includes(r.id))(a.type==='soda'?a:b).bubbly=true;
         if(r.id==='feast'){
           const cat=a.type==='cat'?a:b,fish=cat===a?b:a;
           cat.fat=true;cat.cells=cat.cells.concat(fish.cells);fish.eaten=true;meal=true;

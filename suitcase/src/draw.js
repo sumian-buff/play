@@ -1,7 +1,7 @@
 (function(root,make){
-  if(typeof module==='object')module.exports=make(require('./content'),require('./rules'),require('./save'));
-  else root.BagDraw=make(root.BagContent,root.BagRules,root.BagSave);
-})(this,function(C,R,S){
+  if(typeof module==='object')module.exports=make(require('./content'),require('./rules'),require('./save'),require('./desk'));
+  else root.BagDraw=make(root.BagContent,root.BagRules,root.BagSave,root.BagDesk);
+})(this,function(C,R,S,Desk){
   'use strict';
   const ink='#4a302b',cream='#fff9ea',muted='#876d58',green='#317b69',gold='#ffcb4d',coral='#ee8264',tau=2*Math.PI;
   const stripTop=923;
@@ -40,6 +40,7 @@
   const outlines=Object.fromEntries(Object.entries(R.shapes).map(([type,rotations])=>[type,outlineOf(rotations[0])]));
   function create(ctx,images){
     const c=ctx;
+    const pages=Desk.create({c,box,dot,path,polygon,label,star,dashBox,icon,button,ticket,sticker,grad,badge});
     function box(x,y,w,h,r,fill,stroke,lw=2){
       r=Math.min(r,w/2,h/2);c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);
       c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();
@@ -113,9 +114,11 @@
     function predicted(a){return a.drag?.moved?a.drag.preview:a.prediction;}
     function header(a){
       const L=a.L,t=a.trip,r=predicted(a),s=a.show;
-      c.save();c.translate(71,61);c.rotate(-.12);box(-26,-24,52,48,12,'#f8c55b','#795133',3);icon('bag',0,0,32);c.restore();
-      label('活物收纳箱',110,63,47,ink,'left',900);
-      if(!L.lesson)label('♥'.repeat(t.hearts)+'♡'.repeat(2-t.hearts),601,60,34,'#be5747','right');
+      if(!L.lesson){button(a,'desk',42,34,158,54,'← 手账桌');
+        const city=C.cityById[L.cityId||'station'];box(211,36,230,51,16,city.color);label(city.name+' · '+city.rule,326,61,20,ink,'center',800,218);a.hit('rule',210,32,235,60);
+      }else{c.save();c.translate(71,61);c.rotate(-.12);box(-26,-24,52,48,12,'#f8c55b','#795133',3);icon('bag',0,0,32);c.restore();
+      label('活物收纳箱',110,63,47,ink,'left',900);}
+      if(!L.lesson)label('♥'.repeat(t.hearts)+'♡'.repeat(Math.max(0,2-t.hearts)),601,60,34,'#be5747','right');
       box(626,33,73,60,20,cream,'#d6c4a8');icon('gear',662,62,32);a.hit('settings',620,22,88,82);
       label(L.lesson?'新手旅行  ·  '+(t.index+1)+' / 4':t.date?L.name:'第 '+(t.index+1)+' / 5 站  ·  '+L.name,52,122,31,ink,'left',850,470);
       if(!L.lesson)label(Object.keys(a.run.placed).length+' / '+L.pieces.length+' 件',694,123,24,muted,'right');
@@ -137,7 +140,7 @@
     function sticker(type,x,y,w,h,angle=0,scale=1,alpha=1,sx=1,sy=1){
       if(!images[type])return;
       // Files have identical canvases. Draw their natural ratio; rotation changes only the packing orientation.
-      const aspect={soda:.315,fish:2.15,durian:.67,cat:1.05,clock:1,apple:1,sock:.90,ice:1.1}[type.split('-')[0]];
+      const aspect={soda:.315,fish:2.15,durian:.67,cat:1.05,clock:1,apple:1,sock:.90,ice:1.1,balloon:.87,warmer:2,chili:2}[type.split('-')[0]]||1;
       const side=Math.min(w*Math.max(1,1/aspect),h*Math.max(1,aspect))*scale;
       c.save();c.globalAlpha*=alpha;c.translate(x,y);c.rotate(angle);c.scale(sx,sy);c.drawImage(images[type],-side/2,-side/2,side,side);c.restore();
     }
@@ -200,6 +203,7 @@
       for(let u=1;u<a.L.w;u++)path([[g.x+u*g.cell,g.y],[g.x+u*g.cell,g.y+g.h]],'rgba(142,107,69,.28)',1.7);
       for(let v=1;v<a.L.h;v++)path([[g.x,g.y+v*g.cell],[g.x+g.w,g.y+v*g.cell]],'rgba(142,107,69,.28)',1.7);
       c.restore();
+      for(const [u,v] of a.L.frost||[]){const px=g.x+u*g.cell,py=g.y+v*g.cell;box(px+3,py+3,g.cell-6,g.cell-6,14,'rgba(151,215,234,.58)');icon('snow',px+g.cell*.5,py+g.cell*.5,g.cell*.58,'#f8ffff');}
       for(let i=0;i<a.L.pockets.length;i++)pocketPatch(g,a.L.pockets[i],i);
       for(const sx of [-1,1])for(const sy of [-1,1]){
         c.save();c.translate(sx===-1?x:x+w,sy===-1?y:y+h);c.scale(-sx,-sy);
@@ -260,10 +264,37 @@
     const performers={chill:'ice',feast:'cat',bump:'cat',spritz:'soda',slush:'ice',coolfish:'ice',
       snack:'cat',ring:'clock',pillow:'cat',wrap:'sock',hush:'ice',muffle:'sock',
       platter:'apple',smell:'durian',wake:'clock',breakfast:'clock'};
+    const acts={
+      // Actor reach, target lift, twist, squash, particle, ink.
+      lift:[23,44,.13,.16,'○','#48b9d3'],bat:[49,49,.48,.32,'✧','#eea453'],
+      basket:[17,35,-.19,.08,'✿','#ce6a89'],static:[37,-9,.29,.22,'ϟ','#986cb2'],
+      nest:[44,-17,.11,.39,'Z','#9c794f'],steam:[19,18,-.09,.19,'♨','#87c4cc'],
+      grill:[22,27,1.3,.12,'≋','#c76b3d'],dry:[28,22,-.32,.27,'~','#c9985f'],
+      spicy:[36,47,-.39,.20,'✦','#e76744'],gulp:[45,-7,.52,.18,'○','#e3ad39'],
+      quench:[26,12,-.17,.29,'❄','#75bfdb'],skewer:[51,20,.69,.14,'◆','#c99045'],
+      pop:[42,-24,-.88,.62,'✷','#cb7590'],scorch:[38,66,.42,.25,'滴','#5fa3c1']
+    };
+    for(const r of C.reactions)if(acts[r.id])performers[r.id]=r.a;
     function movement(id,actor,k,aim){
       const wind=k<.35?Math.sin(k/.35*Math.PI):0;
       const strike=Math.max(0,1-Math.abs(k-.35)*5),reply=k<.35?0:Math.sin((k-.35)/.65*Math.PI);
       const wobble=Math.sin(k*42),[dx,dy]=aim;
+      if(acts[id]){
+        const [reach,lift,twist,squash]=acts[id];
+        if(actor&&id==='lift')return {x:dx*(strike*20-wind*14),y:dy*strike*20+wind*9-reply*35,sy:1+.18*wind};
+        if(!actor&&id==='bat')return {x:-dx*reply*28,y:-Math.abs(Math.sin(reply*4.5))*43*reply,angle:wobble*.16*reply};
+        if(!actor&&id==='basket')return {x:Math.sin(reply*4)*18,y:-reply*38,angle:Math.sin(reply*4)*.15};
+        if(!actor&&id==='gulp')return {x:dx*reply*22,y:-reply*12,angle:dx*reply*.86};
+        if(!actor&&id==='spicy')return {y:-Math.abs(wobble)*38*reply,x:wobble*reply*13,angle:wobble*reply*.22};
+        if(!actor&&id==='skewer')return {x:dx*31*reply,y:dy*31*reply,angle:reply*.28};
+        if(!actor&&id==='static')return {x:dx*reach*reply,y:dy*reach*reply,angle:wobble*.30*reply};
+        if(!actor&&id==='pop')return {x:wobble*15*reply,y:24*reply,sx:1-.61*reply,sy:1-.77*reply};
+        if(!actor&&id==='dry')return {y:-lift*reply,sx:1-.17*reply,sy:1+.38*reply,angle:.09*wobble*reply};
+        if(!actor&&id==='grill')return {y:-30*reply,angle:Math.PI*reply};
+        if(actor&&id==='nest')return {x:dx*(strike*reach+reply*31-wind*9),y:dy*strike*reach-18*wind+10*reply,sy:1-.27*reply};
+        if(actor)return {x:dx*(strike*reach-wind*18),y:dy*(strike*reach-wind*18)-wind*7,angle:-wind*twist*.36,sx:1+wind*squash,sy:1-wind*squash*.64};
+        return {x:-dx*reply*reach*.37,y:-reply*lift,angle:reply*twist,sx:1+reply*squash,sy:1-reply*squash};
+      }
       if(id==='platter')return {y:-32*reply,sx:1+.10*reply,angle:wobble*.09*reply};
       if(actor){
         if(['ring','wake','breakfast'].includes(id))return {x:wobble*(wind+reply)*10,y:-wind*13,angle:wobble*.3*(wind+reply)};
@@ -327,6 +358,20 @@
         }
       }
       if(k<.35)return;
+      if(acts[id]){
+        const [,lift,twist,,mark,color]=acts[id];
+        if(id==='basket')path([[x-cell*.26,y+4],[x-cell*.22,y+cell*.22],[x+cell*.21,y+cell*.22],[x+cell*.27,y+4]],'#b18258',4);
+        if(id==='static')path([[actor.x,actor.y],[contact.x-7,contact.y+8],[contact.x+8,contact.y-9],[x,y]],'#f6da81',3);
+        if(id==='skewer')path([[actor.x,actor.y],[x+(x-actor.x)*.25,y+(y-actor.y)*.25]],'#bb8350',4);
+        if(id==='steam')for(let i=0;i<3;i++){
+          const px=contact.x+(i-1)*17,py=contact.y-reply*43;
+          path([[px,py],[px-5,py-9],[px+5,py-19],[px,py-31]],'#fff5df',4);
+        }
+        for(let i=0;i<5;i++){
+          const angle=i*tau/5+twist*reply,dist=cell*(.20+.42*reply);
+          label(mark,x+Math.cos(angle)*dist,y+Math.sin(angle)*dist-lift*.42*reply,18+(i%3)*5,color,'center',850);
+        }
+      }
       if(icy)snow(x,y,cell*(.75+reply*.25),t);
       if(id==='slush'){
         dot(x-cell*.19,y,11,'rgba(238,98,111,.68)');dot(x+cell*.19,y,11,'rgba(238,98,111,.68)');
@@ -503,6 +548,7 @@
     function strip(a,t){
       const d=a.drag,s=a.show,r=predicted(a),beat=s?.beats[s.index];
       let words=a.L.station===1?'把冰块拖到汽水旁，沿绿箭头接力':a.L.station===2?'袜子贴榴莲能封住臭气，再沿绿箭头接力':'点行李上的小闪电，可以换起爆点';
+      if(a.L.cityId)words=C.cityById[a.L.cityId].detail;
       if(a.L.guide&&a.run.placed.p1)words='拖入剩下的行李，每接一条绿线，倍率升一级';
       if(a.ready)words=r.stars?'已过出发线，合盖看接力！':'还差 '+(a.L.targets[0]-r.score)+' 分，挪动邻居试试';
       if(r.penalties.length)words='红叉会断链 · '+r.penalties[0].line+' '+r.penalties[0].points+' 分';
@@ -548,7 +594,8 @@
       const canSpark=Boolean(a.run.placed[it.id])&&(a.L.station>=3||a.slot===1)&&
         a.run.starts[a.slot]!==it.id&&!(a.slot===1&&a.run.starts[0]===it.id);
       const hasActions=canTurn||canSpark;
-      const reactions=C.reactions.filter(r=>r.a===it.type||r.b===it.type||r.b==='*');
+      const pool=a.L.lesson?C.reactions.slice(0,15):C.reactions;
+      const reactions=pool.filter(r=>r.a===it.type||r.b===it.type||r.b==='*');
       const w=560,row=57,h=58+row*reactions.length+(hasActions?65:12);
       const x=Math.max(28,Math.min(722-w,tapX-w/2));
       const y=Math.max(244,Math.min(tapY-18,stripTop-20)-h);
@@ -581,6 +628,14 @@
     }
     function play(a,t){
       const s=a.show,beat=s?.beats[s.index];
+      if(a.L.cityId){
+        for(const side of [23,727])for(let i=0;i<8;i++){
+          const y=320+i*75;
+          if(a.L.cityId==='snow')icon('snow',side,y,19,'#bfdce3');
+          if(a.L.cityId==='bay')path([[side-11,y+3],[side-5,y+5],[side+2,y-3],[side+8,y-4]],'#a9cfd1',2);
+          if(a.L.cityId==='market'){box(side-7,y-9,14,16,6,'#e5aa84');path([[side,y+6],[side,y+14]],'#bc9067',2);}
+        }
+      }
       header(a);
       c.save();
       if(beat&&s.time<s.rushAt){
@@ -596,6 +651,7 @@
         return;
       }
       tray(a,t);
+      if(a.trip.goldOffers&&a.save.meta.dailyJournal.goldTicketCount)button(a,'gold',284,146,177,38,'选开局金贴纸','gold');
       const sealText=a.ready?'💥 合盖引爆':a.L.lesson?'合盖引爆':'合盖 · 还差 '+a.loose().length+' 件';
       button(a,'seal',46,1171,658,79,sealText,a.ready?'gold':'quiet','bag');
       if(!a.L.lesson){
@@ -632,20 +688,21 @@
       dot(x,y,r-3,st.gold?'#ffdc78':'#d4ead8');label(st.icon,x,y,Math.round(r*1.1),ink,'center',900);
     }
     function record(a){
-      const s=a.save,elapsed=S.dayNumber(S.dateKey())-S.dayNumber(s.first)+1;
+      const s=a.save,elapsed=S.dayNumber(a.day())-S.dayNumber(s.first)+1;
       ticket(a,67,1200,'试玩记录');label('试玩编号',95,235,26,muted);label('№ '+s.number,650,235,45,green,'right',850);
       const returning=s.arrivals.some(d=>S.dayNumber(d)===S.dayNumber(s.first)+1);
       const lines=[['首次试玩',s.first],['今天是第几天','第 '+Math.max(1,elapsed)+' 天'],['实际玩过 / 打开次数',s.days.length+' 天 / '+s.opens+' 次'],
         ['第二天回来过',returning?'是':'尚未记录'],['前台游玩时间',(s.seconds/60).toFixed(1)+' 分钟'],['开始 / 合盖局数',s.starts+' / '+s.finishes],
         ['旅行次数 / 最远到站',s.trips+' 趟 / 第 '+s.farthest+' 站'],['单箱最高分 / 最高连爆',s.bestScore+' / ×'+s.highest],
         ['再刷一批贴纸',s.ads.refresh+' 次'],['应急安检心',s.ads.heart+' 次'],['加开今日特快箱',s.ads.express+' 次'],
+        ['包裹加小鱼干 / 手账补盖或加急',s.ads.parcel+' / '+s.ads.journal],['总里程 / 已启封城市',s.meta.totalKm+' km / '+s.meta.unlockedCities.length+' 座'],['累计日戳',s.meta.dailyJournal.stampedDates.length+' 枚'],
         ['旧版 · 换神秘物件',s.ads.mystery+' 次'],['旧版 · 本关分数 ×2',s.ads.double+' 次'],['旧版 · 加开今日箱',s.ads.extra+' 次']];
-      lines.forEach(([k,v],n)=>row(95,312+n*62,558,k,v));
+      lines.forEach(([k,v],n)=>row(95,293+n*52,558,k,v));
       label('截下这张行李单，发给邀请你试玩的人。',375,1208,23,green,'center');
     }
     function album(a){
       const s=a.save,start=a.albumPage*5;ticket(a,164,1010,'反应图鉴');
-      if(a.albumPage===3){
+      if(a.albumPage===Math.ceil(C.reactions.length/5)){
         label('行李贴纸收藏  '+s.collection.length+' / 10',98,320,30,green);
         C.stickers.forEach((st,i)=>{
           const x=103+(i%2)*288,y=425+Math.floor(i/2)*118,owned=s.collection.includes(st.id);
@@ -653,7 +710,7 @@
           label(owned?st.name:'未收集',x+66,y,25,owned?ink:muted);
         });
       }else{
-        label('已发现 '+s.found.length+' / 15',96,319,29,green);
+        label('已发现 '+s.found.length+' / '+C.reactions.length,96,319,29,green);
         C.reactions.slice(start,start+5).forEach((r,i)=>{
           const y=411+i*128,found=s.found.includes(r.id),shadow=found?'':'-shadow';
           sticker(r.a+shadow,122,y,62,70,-.09);sticker((r.b==='*'?'apple':r.b)+shadow,182,y+4,62,70,.08);
@@ -661,27 +718,28 @@
           path([[96,y+61],[652,y+61]],'#e2d1b3',1.5);
         });
       }
-      button(a,'album-page',182,1050,386,70,'第 '+(a.albumPage+1)+' / 4 页　›');
+      button(a,'album-page',182,1050,386,70,'第 '+(a.albumPage+1)+' / '+(1+Math.ceil(C.reactions.length/5))+' 页　›');
     }
     function daily(a){
-      const day=S.dateKey(),L=C.daily(day);ticket(a,291,734,'今日旅程');
+      const day=a.day(),L=C.daily(day);ticket(a,291,734,'今日旅程');
       icon('sun',375,493,66,'#c48842');label(day,375,570,43,ink,'center',850);
       label('同一只 5 × 4 行李箱 · 一箱定成绩',375,647,28,green,'center');
       L.initial.forEach((id,i)=>{const x=157+i*264;badge(id,x,726,22);label(C.stickerById[id].name,x+36,726,23,ink);});
       button(a,'daily-open',110,830,530,86,a.save.dailyRun?.date===day?'查看今日行李':'打开今日行李','gold','sun');
     }
     function settings(a){
-      ticket(a,368,587,'设置');button(a,'sound',102,531,546,72,a.save.sound?'声音　开':'声音　关');
+      ticket(a,326,693,'设置');button(a,'sound',102,531,546,72,a.save.sound?'声音　开':'声音　关');
       button(a,'records',102,635,546,72,'试玩记录','green','book');
       button(a,'tutorial',102,739,546,72,'重新看新手教学','paper');
-      label(a.storageOK?'进度已保存在这台设备':'本地存档暂不可用，退出前请截图',375,868,26,muted,'center');
+      button(a,'lids',102,837,546,62,'箱盖贴纸盒');
+      label(a.storageOK?'进度已保存在这台设备':'本地存档暂不可用，退出前请截图',375,947,26,muted,'center');
     }
     function journey(a){
       const t=a.trip;ticket(a,205,900,t.date?'今日行李单':'环游行李单');
       label(t.date?t.date:'一趟五站 · 已到第 '+(t.index+1)+' 站',98,379,33,green);
       label('已存入 '+t.total+' 分    ·    安检心 '+t.hearts+' 颗',98,446,27,ink);
       label(t.stickers.length?'随身贴纸':'过站后，可以免费选一张贴纸。',98,536,28,muted);
-      t.stickers.forEach((id,i)=>{const y=605+i*68;badge(id,126,y,21);label(C.stickerById[id].name,167,y,25);label(C.stickerById[id].desc,632,y,21,muted,'right',600,270);});
+      t.stickers.forEach((id,i)=>{const y=582+i*57;badge(id,126,y,21);label(C.stickerById[id].name,167,y,25);label(C.stickerById[id].desc,632,y,21,muted,'right',600,270);});
       button(a,t.date?'story':'close',108,887,534,70,t.date?'回到五站旅行':'继续这一趟','green','bag');
       if(!t.date)button(a,'restart',207,982,336,57,'重新出发');
     }
@@ -699,7 +757,7 @@
         badge(id,155,y+65,37);label(st.name,220,y+39,33,ink,'left',850);label(st.gold?'稀有金':'普通',628,y+38,21,st.gold?'#97601a':muted,'right');
         label(st.desc,220,y+88,24,muted,'left',600,409);a.hit('pick:'+id,93,y,564,133);
       });
-      if(S.canAd(t,'refresh'))button(a,'ad-refresh',179,960,392,63,'再刷一批（余 '+(2-t.refreshes)+' 次）','paper','play');
+      if(S.canAd(t,'refresh',a.save))button(a,'ad-refresh',179,960,392,63,'再刷一批（余 '+Math.min(2-t.refreshes,S.J.remaining(a.save.meta,'refresh'))+' 次）','paper','play');
       label('下一站 · '+C.byId[t.route[t.index+1]].name,375,1100,25,green,'center');
     }
     function reason(a){
@@ -726,16 +784,22 @@
       label(String(S.cardTotal(t)),375,417,86,ink,'center',900);label('本趟总分',375,493,26,muted,'center');
       row(106,575,538,'最高连爆','×'+t.peak);row(106,640,538,'新发现的反应',t.newFound.length+' 个');
       label('随身贴纸',107,719,26,muted);if(!t.stickers.length)label('还没领到贴纸',630,719,25,muted,'right');
-      t.stickers.forEach((id,i)=>{const x=136+(i%2)*279,y=780+Math.floor(i/2)*66;
-        badge(id,x,y,19);label(C.stickerById[id].name,x+31,y,24,ink);});
+      t.stickers.forEach((id,i)=>{const cols=t.stickers.length>4?3:2;const x=130+(i%cols)*(554/cols),y=780+Math.floor(i/cols)*66;
+        badge(id,x,y,19);label(C.stickerById[id].name,x+28,y,23,ink,'left',700,cols===3?140:224);});
       if(!won)label('还差 '+(a.L.targets[0]-r.score)+' 分 · '+reason(a),375,904,22,'#a94d3c','center',600,572);
       const actions=[];
-      if(S.canAd(t,'heart'))actions.push(['ad-heart','领 1 颗应急安检心','play']);
-      if(S.canAd(t,'express'))actions.push(['ad-express','加开今日特快箱','play']);
+      if(S.canAd(t,'heart',a.save))actions.push(['ad-heart','应急安检心 +1（今日余 '+S.J.remaining(a.save.meta,'heart')+'）','play']);
+      if(S.canAd(t,'express',a.save))actions.push(['ad-express','特快箱 +300 km（余 1）','play']);
       if(!actions.length&&!t.date)actions.push(['daily','打开今日旅程','sun']);
       actions.forEach(([id,name,ic],i)=>{const w=actions.length===1?520:269,x=actions.length===1?115:97+i*285;
         button(a,id,x,953,w,64,name,'paper',ic);});
-      button(a,t.date?'story':'new',112,1060,526,76,t.date?'回到五站旅行':'再出发一趟','gold','bag');
+      const km=t.receipt??(t.date?0:S.J.storyKm(S.cardTotal(t),won,t.gifts));
+      const flight=Math.max(0,1-(a.t-(a.postcardAt||0))/950);
+      label('环游 '+a.save.meta.totalKm+' km',375,249,24,green,'center',850);
+      if(flight>0&&t.receipt)label('+'+km+' km',375+95*Math.sin(flight*Math.PI),249+280*flight,26,green,'center',850);
+      label('+'+km+' km 旅行里程',375,531,24,green,'center',850);
+      button(a,'desk',94,1060,272,76,'回到手账桌','green');
+      button(a,t.date?'story':'new',380,1060,272,76,t.date?'回到五站旅行':'再出发一趟','gold');
     }
     function finale(a){
       const s=a.show,r=a.run.end,lesson=a.L.lesson;
@@ -765,14 +829,15 @@
     }
     function render(a,t,view={x:0,y:0,w:750,h:1334}){
       function shade(color){c.fillStyle=color;c.fillRect(view.x,view.y,view.w,view.h);}
-      c.save();c.save();c.beginPath();c.rect(0,0,750,1334);c.clip();paper();a.hits=[];play(a,t);c.restore();
+      c.save();c.save();c.beginPath();c.rect(0,0,750,1334);c.clip();paper();a.hits=[];if(a.desk)pages.desk(a);else play(a,t);c.restore();
       if(a.show){
         a.hits=[];
         if(a.show.finale){shade('rgba(80,52,31,.33)');finale(a);}
       }
       if(a.panel){
         a.hits=[];shade('rgba(55,40,32,.49)');
-        ({settings,records:record,journey,restart,album,daily,shop,retry,postcard}[a.panel])(a);
+        ({...pages,settings,records:record,journey,restart,album,daily,shop,retry,postcard}[a.panel])(a);
+        if(!a.desk&&['shop','retry'].includes(a.panel))button(a,'desk',44,42,162,55,'← 手账桌');
       }
       if(a.ad){
         a.hits=[];shade('rgba(55,40,32,.49)');ticket(a,461,376,'试玩版',false);

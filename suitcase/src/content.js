@@ -12,6 +12,9 @@
     durian: { name: '小榴莲', habit: '真心想跟大家贴贴', shape: tall, tilt: -9 },
     sock:   { name: '条纹袜', habit: '臭味相投才是朋友', shape: one, tilt: 13 },
     clock:  { name: '叮铃钟', habit: '猫咪起床，我就下班', shape: one, tilt: 9 },
+    balloon:{name:'小气球',habit:'想和汽水一起飘起来',shape:one,tilt:-5},
+    warmer:{name:'暖手宝',habit:'想给胖橘暖暖肚皮',shape:long,tilt:-4},
+    chili:{name:'小辣椒',habit:'喝口冰汽水再找胖橘玩',shape:long,tilt:4},
     apple:  { name: '小苹果', habit: '做梦都想泡个汽水澡', shape: one, tilt: -8 }
   };
   const reactions = [
@@ -29,7 +32,21 @@
     ['muffle','sock','clock','袜套消音','捂严实了，睡懒觉！',80,'给闹铃戴一顶软帽子。'],
     ['platter','apple','fish','海鲜果盘','意外地很搭嘛！',70,'海味拼盘上还缺一口脆甜。'],
     ['smell','durian','*','榴莲串门','谁把窗户关了？',-40,'隔壁没穿袜，大家眼冒金星。'],
-    ['wake','clock','cat','吓飞胖橘','鱼呢？我的梦呢？',-50,'猫做的美梦最怕几点钟？']
+    ['wake','clock','cat','吓飞胖橘','鱼呢？我的梦呢？',-50,'猫做的美梦最怕几点钟？'],
+    ['lift','balloon','soda','气泡升空','带我飘起来啦！',110,'谁能给气球吹一口橘子味的气？'],
+    ['bat','cat','balloon','拍球玩耍','喵！别飘走！',100,'一只猫爪正在等球落地。'],
+    ['basket','balloon','apple','彩色果篮','红配粉，超上镜！',85,'果篮少了一个会飘的颜色。'],
+    ['static','balloon','sock','静电吸袜','贴住啦，甩不掉！',90,'哪只袜子不用夹子也能晾？'],
+    ['nest','cat','warmer','猫窝专座','呼噜噜，长在上面啦！',130,'最暖和的座位被谁占了？'],
+    ['steam','warmer','ice','温泉蒸汽','滋滋——免费桑拿！',120,'温泉上漂着一颗方冰糖。'],
+    ['grill','warmer','fish','炭烤鱼干','香到隔壁箱子了！',110,'烤炉里怎么传来了呼噜声？'],
+    ['dry','warmer','sock','烘干暖袜','刚出炉，暖脚神器！',95,'谁在雪山上晒袜子？'],
+    ['spicy','chili','fish','麻辣小鱼','嘶哈嘶哈，再来一条！',140,'夜市里谁的尾巴辣红了？'],
+    ['gulp','chili','soda','冰火解辣','吨吨吨，太爽啦！',120,'冒泡的橘子水能救谁的舌头？'],
+    ['quench','ice','chili','降温灭火','呼——总算不冒烟了！',100,'冰箱里有一团小火苗。'],
+    ['skewer','chili','durian','夜市重口王','香臭配麻辣，排队两小时！',155,'安全的尖刺上能串什么？'],
+    ['pop','durian','balloon','扎破气球','砰！谁把刺挨过来了！',-50,'气球最怕哪位长刺的乘客？'],
+    ['scorch','chili','cat','辣飞胖橘','喵呜！水！快给我水！',-50,'没有冰饮的胖橘哭出了眼泪。']
   ].map(([id,a,b,name,line,points,clue])=>({id,a,b,name,line,points,clue}));
   const reactionEffects={
     chill:'汽水变冰爽，可接力给苹果',
@@ -48,6 +65,19 @@
     smell:'邻居熏晕停传，每件扣 40 分',
     wake:'胖橘吓懵停传，扣 50 分'
   };
+  Object.assign(reactionEffects,{
+    lift:'汽水起泡；每箱首次额外 +1 连爆',bat:'猫爪拍球，气球弹回',basket:'气球提起苹果接力',static:'静电把袜子吸过来',
+    nest:'胖橘扑进暖窝',steam:'冰面冒出热蒸汽',grill:'鱼干受热翻面',dry:'潮袜受热舒展开',
+    spicy:'小鱼辣得直跳',gulp:'辣椒降温，汽水起泡',quench:'冰块为辣椒降温',skewer:'安全榴莲与辣椒串成一串',
+    pop:'气球泄气停传，扣 50 分',scorch:'胖橘辣懵停传，扣 50 分'
+  });
+  const cities=[
+    {id:'station',name:'午后站台',km:0,item:'cat',rule:'经典五站',detail:'把好邻居挨在一起，从闪电开始接力。',color:'#e8b656'},
+    {id:'bay',name:'浪花海湾',km:2200,item:'balloon',rule:'海风气泡季',detail:'汽水自带气泡，汽水或气球参与的好反应多 40 基础分。',color:'#79bfc8'},
+    {id:'snow',name:'霜糖雪山',km:7000,item:'warmer',rule:'箱底冰霜格',detail:'压着雪花的行李多 50 基础分，闹钟压上就静音。',color:'#a9cfde'},
+    {id:'market',name:'灯笼夜市',km:20000,item:'chili',rule:'不夜喧闹街',detail:'闹钟和榴莲不捣乱，各自首次接力多 1 连爆。',color:'#e99a74'}
+  ];
+  const cityById=Object.fromEntries(cities.map(c=>[c.id,c]));
   const stickers=[
     ['crystal','双倍冰晶','冰块反应基础分 +80','❄'],
     ['fuse','加冰导火索','冰块反应额外 +1 连爆','ϟ',true],
@@ -97,7 +127,38 @@
     [template('5a',5,'环游终点',5,[],'ice cat fish soda sock durian clock apple cat fish soda',[1600,3700,6400]),
      template('5b',5,'落日码头',5,[],'ice fish cat soda apple clock sock cat soda durian durian',[1600,3700,6400])]
   ];
-  const levels=pools.flat(),byId=Object.fromEntries(levels.map(l=>[l.id,l]));
+  const cityRoutes={};
+  function cityLevel(city,i,name,w,pockets,list,starter,targets,frost=[]){
+    const L=template(city+'-'+i,i,name,w,pockets,list,targets,[],null,starter);
+    return {...L,cityId:city,frost};
+  }
+  const layouts={
+    bay:[
+      ['潮汐站口',4,[[0,2,4,2],[3,0,1,1]],'balloon soda cat apple'],
+      ['贝壳栈桥',4,[[0,0,4,1],[0,1,2,1]],'balloon soda cat durian sock apple'],
+      ['漂流邮局',4,[[0,3,4,1]],'balloon ice cat fish soda apple sock balloon'],
+      ['泡泡渡口',5,[[0,0,5,1],[4,1,1,1]],'balloon soda cat fish sock durian ice apple balloon'],
+      ['浪花灯塔',5,[],'balloon soda cat fish sock durian clock apple cat fish soda']
+    ],snow:[
+      ['霜糖小径',4,[[0,2,4,2]],'warmer ice cat fish'],
+      ['白松索道',4,[[0,0,4,1],[0,1,2,1]],'warmer ice cat clock sock soda'],
+      ['雾凇温泉',4,[[0,3,4,1]],'warmer ice cat fish soda sock clock'],
+      ['融雪客栈',5,[[0,0,5,1],[4,1,1,1]],'warmer ice cat fish soda clock apple sock apple'],
+      ['日出山顶',5,[],'warmer ice cat fish soda clock apple sock cat fish warmer']
+    ],market:[
+      ['灯影街口',4,[[0,0,4,1],[0,1,1,1]],'chili fish durian cat soda'],
+      ['纸灯长巷',4,[[0,3,4,1]],'chili ice cat clock durian soda apple'],
+      ['红炉小摊',4,[[0,0,4,1]],'chili fish durian cat clock soda'],
+      ['锣鼓戏台',5,[[0,3,5,1],[0,2,1,1]],'chili ice cat fish soda clock durian apple'],
+      ['不夜灯会',5,[],'chili cat fish soda sock durian clock apple cat fish ice']
+    ]
+  };
+  const frostPairs=[[[1,0],[2,1]],[[2,1],[1,2]],[[0,1],[2,2]],[[2,1],[3,3]],[[1,1],[3,2]]];
+  for(const city of cities.slice(1)){
+    cityRoutes[city.id]=layouts[city.id].map(([name,w,pockets,list],i)=>
+      cityLevel(city.id,i+1,name,w,pockets,list,city.item,pools[i][0].targets,city.id==='snow'?frostPairs[i]:[]));
+  }
+  const levels=[...pools.flat(),...Object.values(cityRoutes).flat()],byId=Object.fromEntries(levels.map(l=>[l.id,l]));
   function random(seed){
     return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   }
@@ -106,7 +167,8 @@
     for(let i=out.length-1;i>0;i--){const j=Math.floor(pick()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
     return out;
   }
-  function itinerary(seed){
+  function itinerary(seed,city='station'){
+    if(cityRoutes[city])return cityRoutes[city].map(L=>L.id);
     const pick=random(seed);return pools.map(pool=>pool[Math.floor(pick()*pool.length)].id);
   }
   function offers(owned,stars,seed,previous=[]){
@@ -119,12 +181,13 @@
     }
     return cards.map(s=>s.id);
   }
-  function daily(date,extra=0){
+  function daily(date,extra=0,classic=false){
     const seed=(Number(date.replace(/-/g,''))^Math.imul(extra+1,2654435761))>>>0,pick=random(seed);
-    const base=pools[4][Math.floor(pick()*pools[4].length)];
+    const weekday=classic?-1:new Date(date+'T12:00:00').getDay();
+    const base=weekday===5?cityRoutes.bay[4]:weekday===6?cityRoutes.market[4]:pools[4][Math.floor(pick()*pools[4].length)];
     const pieces=shuffle(base.pieces,pick);
     return {...base,id:'daily',name:extra?'今日特快箱':'今日旅程',date,extra,pieces,
       targets:extra?[2500,4600,7200]:base.targets,initial:shuffle(stickers,pick).slice(0,2).map(s=>s.id),seed};
   }
-  return {items,reactions,reactionEffects,stickers,stickerById,pools,levels,byId,lessons,random,itinerary,offers,daily};
+  return {cities,cityById,cityRoutes,shuffle,items,reactions,reactionEffects,stickers,stickerById,pools,levels,byId,lessons,random,itinerary,offers,daily};
 });

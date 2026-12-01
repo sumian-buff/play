@@ -12,6 +12,20 @@
     hush:[[690,1040],.17,'triangle',.34],muffle:[[120,170],.16,'sine',.61],
     platter:[[520,780],.25,'sine',1.27],smell:[[166,229],.32,'triangle',.69],
     wake:[[780,1290,1920],.27,'triangle',1.1],breakfast:[[621,945],.25,'triangle',1.2],
+    lift:[[487,731,975],0.31,'sine',1.65],
+    bat:[[240,436],0.15,'triangle',0.71],
+    basket:[[555,694,832],0.24,'sine',1.14],
+    static:[[760,1130],0.12,'triangle',0.53],
+    nest:[[190,285],0.38,'sine',0.78],
+    steam:[[612,917],0.36,'triangle',1.47],
+    grill:[[288,411,704],0.22,'sine',0.86],
+    dry:[[425,638],0.29,'triangle',1.19],
+    spicy:[[364,505,772],0.19,'sine',1.37],
+    gulp:[[212,381],0.23,'triangle',0.54],
+    quench:[[881,1174],0.27,'sine',0.44],
+    skewer:[[341,512,683],0.28,'triangle',1.25],
+    pop:[[964,1720],0.1,'sine',0.29],
+    scorch:[[574,858,1287],0.34,'triangle',1.52],
     tick:[[932],.055,'sine',.7],stamp:[[114,227],.15,'triangle',.48],
     tier:[[830,1245,1660],.28,'sine',1.35],finish:[[104,261,523,659,784,1047],.77,'sine',.93],
     latch:[[185,280],.14,'sine',1],drop:[[460,700],.14,'sine',1]
@@ -81,7 +95,7 @@
       return Promise.all(ids.map(id=>new Promise((resolve,reject)=>{
         const im=mini?wx.createImage():new Image();
         im.onload=()=>{images[id]=im;resolve();};im.onerror=()=>reject(new Error(id));
-        im.src='assets/'+id+'.png';
+        im.src='assets/'+(/^(balloon|warmer|chili)(-shadow)?$/.test(id)?'item_':'')+id+'.png';
       })));
     }
     let audioContext=null;

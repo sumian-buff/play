@@ -8,12 +8,13 @@
     const day=()=>S.dateKey(clock()),saved=port.read();
     const save=S.restore(saved,day()),newSeed=()=>Math.floor(Math.random()*4294967296);
     S.visit(save,day());
-    if(!save.story)S.startStory(save,newSeed());
+    if(save.meta.offlineParcel.lastLeaveAt===null&&Number.isFinite(save.lastSeenAt))S.apply(save,{type:'leave',now:save.lastSeenAt});
+    S.apply(save,{type:'return',now:clock().getTime()});
     if(!save.tutorialDone&&!save.tutorial)S.openLesson(save);
-    const a={save,trip:null,run:null,panel:null,ad:null,show:null,drag:null,press:null,slot:0,back:[],
+    const a={save,day,desk:false,cardPage:0,cardOrder:'time',ceremony:null,lidAt:0,trip:null,run:null,panel:null,ad:null,show:null,drag:null,press:null,slot:0,back:[],
       trayPage:0,albumPage:0,notice:null,observe:null,hits:[],t:0,storageOK:true,foreground:true};
     const painter=D.create(port.ctx,port.images);
-    const persist=()=>{a.storageOK=port.write(save);};
+    const persist=()=>{save.lastSeenAt=clock().getTime();a.storageOK=port.write(save);};
     const sound=name=>{if(save.sound)port.sound(name);};
     a.hit=(id,x,y,w,h)=>a.hits.push({id,x,y,w,h});
     a.name=it=>C.items[it.type].name;
@@ -31,7 +32,7 @@
       a.prediction=predict(a.run.placed);
     }
     function bind(t){
-      a.trip=t;a.L=S.levelOf(t);a.run=t.run;a.panel=t.phase==='pack'?null:t.phase;
+      a.desk=false;a.ceremony=null;a.trip=t;a.L=S.levelOf(t);a.run=t.run;a.panel=t.phase==='pack'?null:t.phase;
       a.back=[];a.drag=null;a.press=null;a.notice=null;a.observe=null;a.show=null;a.trayPage=0;
       a.slot=a.L.station<3&&t.stickers.includes('twins')?1:0;
       sync();
@@ -47,12 +48,33 @@
       persist();
     }
     function current(){
-      if(save.tutorial)return save.tutorial;
+      if(save.tutorial&&(!save.tutorialDone||a.trip?.lesson))return save.tutorial;
       const t=save[save.active];
       if(t?.date&&t.date!==day())return S.openDaily(save,day());
       return t||save.story;
     }
-    bind(current());
+    function home(){
+      a.desk=true;a.trip=null;a.run=null;a.L=null;a.drag=null;a.press=null;a.show=null;a.observe=null;a.ceremony=null;
+      a.panel=null;a.back=[];a.lidAt=a.t;a.newLids=save.meta.boxStickers.fresh.slice();
+      if(a.newLids.length){S.apply(save,{type:'seen'});sound('stamp');}
+      persist();
+    }
+    function selectedTrip(){
+      const city=save.meta.selectedCityId,active=save.story;
+      return (active?.cityId||'station')===city?active:save.cityTrips?.[city];
+    }
+    a.resumeTrip=()=>{const t=selectedTrip();return S.resumable(save,t)?t:null;};
+    function depart(){
+      const city=save.meta.selectedCityId;
+      if(save.story&&(save.story.cityId||'station')!==city){
+        save.cityTrips??={};save.cityTrips[save.story.cityId||'station']=save.story;
+        save.story=save.cityTrips[city]||null;delete save.cityTrips[city];
+      }
+      save.active='story';
+      if(S.resumable(save,save.story))bind(save.story);
+      else bind(S.startStory(save,newSeed()));
+    }
+    if(!save.tutorialDone)bind(save.tutorial);else home();
     function inform(text){a.notice={text,until:a.t+2200};}
     function place(it,p){
       if(a.L.fixed[it.id]||a.run.end||!R.valid(a.L,a.run.placed,it.id,p))return false;
@@ -115,16 +137,36 @@
     function continueAfterResult(){
       delete a.run.awaitingResult;
       if(a.trip.lesson){
-        S.openLesson(save,a.trip.index+1);bind(current());return;
+        S.openLesson(save,a.trip.index+1);if(save.tutorial)bind(save.tutorial);else home();return;
       }
-      a.show=null;a.panel=a.trip.phase;persist();
+      a.show=null;a.panel=a.trip.phase;a.postcardAt=a.t;persist();
     }
     function beginAd(kind){
-      if(a.ad||!S.canAd(a.trip,kind))return;
-      a.ad={kind,elapsed:0};save.ads[kind]++;persist();
+      if(a.ad||!S.canAd(a.trip,kind,save))return;
+      a.ad={kind,elapsed:0,date:day()};save.ads[kind]++;persist();
     }
     function open(panel){a.observe=null;a.back.push(a.panel);a.panel=panel;}
+    function ceremony(kind,city){
+      a.ceremony={kind,city,time:0,beat:-1};a.panel='ceremony';a.back=[];sound('latch');
+    }
+    function applyStamp(event){
+      const before=save.meta.dailyJournal.weeklyBoxCount;S.apply(save,event);
+      if(before<save.meta.dailyJournal.weeklyBoxCount)ceremony('chest');
+      else sound('stamp');persist();
+    }
     function action(id){
+      refreshDay();
+      if(id.startsWith('city:')){S.apply(save,{type:'select',id:id.slice(5)});persist();return;}
+      if(id.startsWith('unlock:')){
+        const city=id.slice(7),was=save.meta.unlockedCities.includes(city);
+        S.apply(save,{type:'unlock',id:city});if(!was&&save.meta.unlockedCities.includes(city))ceremony('unlock',city);
+        persist();return;
+      }
+      if(id.startsWith('claim:')){S.apply(save,{type:'claim',id:id.slice(6)});sound('stamp');persist();return;}
+      if(id.startsWith('lid:')){S.apply(save,{type:'toggle',id:id.slice(4)});persist();return;}
+      if(id.startsWith('gift:')){S.apply(save,{type:'gift',id:id.slice(5)});home();return;}
+      if(id.startsWith('gold:')){if(S.chooseGold(save,a.trip,id.slice(5)))bind(a.trip);return;}
+      if(id.startsWith('card:')){a.cardId=Number(id.slice(5));open('card');return;}
       if(id==='seal'){seal();return;}
       if(id.startsWith('ad-')){beginAd(id.slice(3));return;}
       if(id.startsWith('pick:')){
@@ -138,10 +180,26 @@
         sync();persist();sound('note1');return;
       }
       switch(id){
+        case 'desk':
+          if(a.trip?.phase==='postcard'&&!a.trip.date){S.finishTrip(save,a.trip);a.trip.closed=true;}
+          home();break;
+        case 'depart':depart();break;
+        case 'history':a.historyPage=0;open(id);break;
+        case 'older':a.historyPage++;break;
+        case 'newer':a.historyPage=Math.max(0,a.historyPage-1);break;
+        case 'map':case 'journal':case 'lids':case 'rule':case 'gold':open(id);break;
+        case 'cards':a.cardPage=0;open(id);break;
+        case 'card-order':a.cardOrder=a.cardOrder==='time'?'score':'time';a.cardPage=0;break;
+        case 'card-page':a.cardPage=(a.cardPage+1)%Math.ceil(save.meta.postcards.length/4);break;
+        case 'parcel':
+          S.apply(save,{type:'open',seed:newSeed()});open(save.meta.offlineParcel.opened?'parcel':'parcelWait');persist();break;
+        case 'stamp':applyStamp({type:'stamp'});break;
+        case 'honor':if(S.J.honors(save.meta)){S.apply(save,{type:'honor'});ceremony('honor');persist();}break;
+        case 'skip':if(a.ceremony)a.ceremony.time=a.ceremony.kind==='unlock'?3500:2500;break;
         case 'slot': a.slot=1-a.slot;break;
         case 'retry': if(S.retry(a.trip))bind(a.trip);break;
         case 'new': bind(S.startStory(save,newSeed()));break;
-        case 'story': save.active='story';bind(save.story);break;
+        case 'story':if(save.story){save.active='story';bind(save.story);}else depart();break;
         case 'tutorial': S.openLesson(save);bind(save.tutorial);break;
         case 'observe-close': a.observe=null;break;
         case 'rotate':{
@@ -157,8 +215,8 @@
           save.active='dailyRun';bind(t);break;
         }
         case 'page': a.trayPage=(a.trayPage+1)%Math.ceil(a.loose().length/4);break;
-        case 'album-page':a.albumPage=(a.albumPage+1)%4;break;
-        case 'close':a.panel=a.back.pop()||null;break;
+        case 'album-page':a.albumPage=(a.albumPage+1)%(1+Math.ceil(C.reactions.length/5));break;
+        case 'close':a.panel=a.back.pop()||null;if(a.desk&&!a.panel)home();break;
         case 'sound':save.sound=!save.sound;sound('note1');persist();break;
       }
     }
@@ -189,7 +247,7 @@
           if(hit!=='rotate'&&hit!=='observe-close'&&!hit.startsWith('observe-spark:'))a.observe=null;
           a.press={hit,x,y};return;
         }
-        if(a.panel||a.run.end)return;
+        if(a.desk||a.panel||a.run?.end)return;
         let it,dx=0,dy=-16;
         if(hit)it=a.L.pieces.find(p=>p.id===hit.slice(6));
         else{
@@ -228,9 +286,21 @@
         else if(p.hit===hitAt(x,y))action(p.hit);
       }
     }
+    function refreshDay(){
+      if(save.meta.dailyJournal.date===day())return;
+      S.apply(save,{type:'day',date:day()});a.ad=null;
+      if(!a.desk&&a.trip?.date&&a.trip.date!==day())bind(S.openDaily(save,day()));
+      persist();
+    }
     let sinceSave=0;
     function tick(delta){
       if(!a.foreground)return;
+      refreshDay();
+      if(a.ceremony){
+        const e=a.ceremony;e.time+=delta;
+        const beat=e.kind==='chest'?Math.min(7,Math.floor(e.time/200)):e.kind==='unlock'?[600,1600,2800].filter(n=>e.time>=n).length:0;
+        while(e.beat<beat){e.beat++;sound(e.beat===7?'finish':'note'+e.beat);}
+      }
       a.t+=delta;save.seconds+=delta/1000;sinceSave+=delta;
       if(sinceSave>=5000){
         const key=day();if(!save.days.includes(key))save.days.push(key);
@@ -240,7 +310,12 @@
         a.ad.elapsed+=delta;
         if(a.ad.elapsed>=3000){
           const kind=a.ad.kind;a.ad=null;
-          bind(S.reward(save,a.trip,kind));sound('note2');
+          const count=save.meta.dailyJournal.weeklyBoxCount;
+          const t=S.reward(save,a.trip,kind);
+          if(kind==='journal'){if(save.meta.dailyJournal.weeklyBoxCount>count)ceremony('chest');persist();}
+          else if(kind==='parcel')home();
+          else bind(t);
+          sound('note2');
         }
       }
       if(!a.show||a.show.waiting)return;
@@ -278,10 +353,12 @@
       if(active===a.foreground)return;
       if(!active&&last!==null){tick(Math.max(0,clock().getTime()-last));}
       a.foreground=active;last=null;a.press=null;a.drag=null;
+      S.apply(save,{type:active?'return':'leave',now:clock().getTime()});
       if(active){
+        if(a.ad?.date!==day())a.ad=null;
         S.visit(save,day());
-        const t=current();
-        if(t!==a.trip){a.ad=null;bind(t);}
+        const t=a.desk?null:current();
+        if(!a.desk&&t&&t!==a.trip){a.ad=null;bind(t);}
       }
       persist();
     }
@@ -299,7 +376,7 @@
     port.begin();const c=port.ctx;
     c.fillStyle='#604335';c.textAlign='center';c.font='bold 34px sans-serif';c.fillText('正在打开行李箱…',375,650);
     try{
-      await port.load(Object.keys(C.items).flatMap(id=>[id,id+'-shadow']));
+      await port.load([...Object.keys(C.items).flatMap(id=>[id,id+'-shadow']),...['station','bay','snow','market','parcel','medal_gold'].map(id=>'sticker_'+id)]);
     }catch(err){c.fillText('贴纸未能装入，请重新打开',375,730);return;}
     const app=create(port);port.onInput(app.input);port.lifecycle(app.visible);app.frame();return app;
   }
