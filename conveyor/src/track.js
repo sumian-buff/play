@@ -2,12 +2,12 @@
 
 // The simulation uses cell units. Rendering and hit testing use the same transform.
 const Track = (() => {
-  const x = 75, y = 375, size = 120;
+  const x = 105, y = 540, size = 108;
   const point = n => ({ x: n % 5 + 0.5, y: Math.floor(n / 5) + 0.5 });
   const screen = p => ({ x: x + p.x * size, y: y + p.y * size });
   const unit = p => ({ x: (p.x - x) / size, y: (p.y - y) / size });
-  const inlet = { x: 0.5, y: -0.22 }, outlet = { x: 4.5, y: 5.25 };
-  const hopper = { x: inlet.x, y: -0.44 }; // Its spout meets the start of the belt.
+  const inlet = { x: 0.5, y: -0.22 }, outlet = { x: 4.5, y: 5.13 };
+  const hopper = { x: inlet.x, y: -0.22 }; // Its spout meets the start of the belt.
   function cell(p) {
     const q = unit(p), col = Math.floor(q.x), row = Math.floor(q.y);
     return col >= 0 && col < 5 && row >= 0 && row < 5 ? row * 5 + col : -1;

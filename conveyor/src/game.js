@@ -11,26 +11,30 @@ const BakeryGame = (() => {
 
   function create(platform, images, now = Date.now) {
     const timestamp = now(), previous = platform.load();
-    const initial = previous && previous.version === 1 ? previous : R.fresh(timestamp, Math.floor(Math.random() * 10000));
-    const s = R.open(initial, timestamp);
-    const g = { s, images, belt: F.line(s.route), ghost: T.build(R.guide), time: 0,
-      hits: [], drag: null, selected: null, erase: !!s.erasedRoute?.length, effects: [], machinePop: {},
-      giftPop: 0, fountainLeft: 0, nextWave: 0, ratePop: 0, delta: 0, deltaLife: 0, celebrate: 0, notice: {text:'',time:0},
-      overlay: s.offline > 0 ? {kind:'offline'} : null, rateDisplay: R.rate(s) * (s.boostLeft > 0 ? R.config.boost : 1) };
-    const context = platform.canvas.getContext('2d');
-    let layout, ratio, viewSize, active = true, lastFrame = null, saveIn = 1, checkDayIn = 0;
-    let dirtySale = false, lastSound = -10, currentRate = g.rateDisplay;
-    g.menu = () => M.menu(g);
-
-    function note(text, time = 3) { g.notice = { text, time }; }
+    const initial = R.restore(previous,timestamp,Math.floor(Math.random()*10000));
+    const {production,...progress}=initial;
+    const s = R.open(progress,timestamp);
+    const g = {s,images,now,belt:F.resume(s.route,production),ghost:T.build(R.guide),guides:[R.guide,R.creamRoute,R.coldRoute].map(path=>T.build(path)),time:0,hits:[],drag:null,
+      selected:null,erase:false,effects:[],machinePop:{},notice:{text:'',time:0},overlay:null,shopPop:[0,0,0],guestParade:0};
+    const context=platform.canvas.getContext('2d');
+    let layout,ratio,viewSize,active=true,lastFrame=null,saveIn=1,checkDayIn=0,lastSound=-10;
+    g.menu=()=>M.menu(g);
+    function note(text,time=3) {g.notice={text,time};}
     function save() {
-      g.s = { ...g.s, savedAt: now() };
-      if (!platform.save(g.s)) note('本机存档不可用，退出后进度可能丢失', 8);
-      saveIn = 3;
+      g.s={...g.s,savedAt:now()};
+      if (!platform.save({...g.s,production:F.checkpoint(g.belt)})) note('本机存档不可用，退出后进度可能丢失',8);
+      saveIn=3;
     }
-    function sound(name, force = false) {
-      if (!g.s.sound || (!force && g.time - lastSound < 0.11)) return;
-      lastSound = g.time; platform.tone(name);
+    function present() {
+      if (g.overlay) return;
+      if (g.s.offline>0) g.overlay={kind:'offline'};
+      else if (g.s.report) g.overlay={kind:'report'};
+      else if (R.cityReady(g.s) && !g.s.citySeen) {
+        g.overlay={kind:'city'};g.s={...g.s,citySeen:true};save();
+      }
+    }
+    function sound(name,force=false,pitch=1) {
+      if (g.s.sound && (force || g.time-lastSound>=0.11)) {lastSound=g.time;platform.tone(name,pitch);}
     }
     function resize() {
       viewSize = platform.size(); layout = A.layout(viewSize); ratio = Math.min(3, Math.max(1, viewSize.dpr));
@@ -51,76 +55,63 @@ const BakeryGame = (() => {
       g.effects.push({ type:'label', x, y, label, color, w: Math.max(65, label.length * 19 + 15),
         vx:0, vy:-rise, life:0.75, age:0 });
     }
-    function burst(major) {
-      const point = T.screen(T.outlet), count = major ? 10 : 12;
-      for (let i = 0; i < count; i++) {
-        const spread = (i + Math.random()) / count;
-        const height = (major ? 195 : 108) + Math.random() * 40;
-        g.effects.push({type: i % 6 === 0 ? 'star' : 'coin', x:point.x, y:point.y - 30,
-          vx: (spread - 0.68) * (major ? 335 : 220), vy: -3 * height,
-          gravity: 2.6 * height, age:0, size: (major ? 15 : 12) + Math.random() * 6,
-          color:'#ffdb58', life: (major ? 1 : 0.78) + Math.random() * 0.20 });
+    function burst(x,y,major) {
+      const count=major ? 14 : 5;
+      for (let i=0;i<count;i++) {
+        g.effects.push({type:'coin',x,y,vx:(Math.random()-0.5)*(major?200:95),vy:-95-Math.random()*70,
+          gravity:145,age:0,size:6+Math.random()*7,life:0.65+Math.random()*0.3});
       }
     }
-    function showProcess(cell, item, before) {
-      const p = T.screen(T.point(cell)), topRow = cell < 5;
-      g.machinePop[cell] = 0.34;
-      const label = item.pieces !== before.pieces && item.kind !== 'melt' ? '切成 ' + item.pieces + ' 份' :
-        item.toasted && before.kind === 'bread' && item.kind === 'bread' ? '焦香！' : V.names[item.kind];
-      popLabel(p.x, p.y - (topRow ? 26 : 45), label, item.kind === 'melt' ? '#ecdcfa' : '#fff1ce', topRow ? 16 : 44);
-      sound('pop');
-    }
-    function factoryEvent(kind, info) {
-      if (kind === 'sale') {
-        const p = T.screen(T.outlet); g.giftPop = 0.4;
-        if (info.firstCake || (g.s.boostLeft > 0 && g.fountainLeft <= 0)) {
-          g.fountainLeft = 1.5; g.nextWave = 0;
-        } else if (g.fountainLeft <= 0) burst(false);
-        popLabel(p.x - 81, p.y - 60, '+' + R.value(info.item), '#ffdf79');
-        if (info.firstCake) { g.celebrate = 2.7; sound('cake', true); }
-        else sound('coin');
-        if (info.gift) note('收到奶油机！拖到烤箱后面试试', 5);
-        dirtySale = true;
+    function factoryEvent(kind,info) {
+      if (kind==='process') {
+        const {cell,item,before}=info,p=T.screen(T.point(cell));
+        g.machinePop[cell]=0.34;
+        const msg=item.gold!==before.gold?'黄金砖 ×2':item.packed!==before.packed?'多装一份':
+          g.s.machines[cell]==='berry' && !before.cream?'太滑站不住！':
+          item.cream>before.cream?item.cream+' 层奶油':item.pieces>before.pieces?item.pieces+' 份':R.names[item.kind];
+        if (!g.s.fair || Math.random()<0.45) popLabel(p.x,p.y-23,msg,'#fff2cf',20);
+      } else {
+        const p=T.screen(T.outlet),x=V.shopX(info.lead);
+        g.effects.push({type:'delivery',art:R.art[info.item.kind],x:p.x,y:p.y,tx:x,ty:278,lead:info.lead,
+          amount:info.amount,lights:info.lights,age:0,life:0.72});
+        sound('coin',false,info.fair ? 1+(10-info.fair.left)*0.065 : 1);
       }
     }
     function tick(dt) {
-      if (!active || dt <= 0) return;
-      g.time += dt; checkDayIn -= dt;
-      if (checkDayIn <= 0) { g.s = R.calendar(g.s, now()); checkDayIn = 0.8; }
-      if (!g.overlay) {
-        g.s = F.advance(g.s, g.belt, dt, factoryEvent);
-        F.updateQueue(g.s, g.belt, dt, showProcess);
-      } else if (g.overlay.kind === 'ad') {
-        g.overlay.left -= dt;
-        if (g.overlay.left <= 0.00001) {
-          const which = g.overlay.ad;
-          g.s = R.adReward(g.s, which);
-          g.overlay = which === 'skip' ? {kind:'shop', type:g.overlay.type} : null;
-          note(which === 'boost' ? '全厂开足马力！' : '金币已到账'); sound('coin', true); save();
+      if (!active || dt<=0) return;
+      g.time+=dt;checkDayIn-=dt;
+      if (checkDayIn<=0) {g.s=R.calendar(g.s,now());checkDayIn=1;}
+      const modal=g.overlay?.kind;
+      const pause=['settings','records','shift','ad','offline','report','city','book','recipe','second'].includes(modal);
+      if (!pause || (g.s.fair && !['offline','ad'].includes(modal))) {
+        const was=g.s.fair,boxes=g.s.boxes;
+        g.s=F.advance(g.s,g.belt,dt,factoryEvent);
+        if (was && !g.s.fair) {
+          g.drag=null;g.selected=null;g.overlay={kind:'report'};sound('cake',true);save();
+        } else if (!boxes && g.s.boxes) save();
+      }
+      if (modal==='ad' && g.overlay?.kind==='ad') {
+        g.overlay.left-=dt;
+        if (g.overlay.left<=1e-8) {
+          const ad=g.overlay.ad;g.s=R.adReward(g.s,ad,now());g.overlay=null;
+          if (ad==='guest') g.guestParade=6;
+          note('奖励已到账');sound('coin',true);save();
         }
       }
-      if (g.fountainLeft > 0) {
-        g.nextWave -= dt;
-        if (g.nextWave <= 0) { burst(true); g.nextWave += 0.27; }
-        g.fountainLeft = Math.max(0, g.fountainLeft - dt);
+      for (const e of g.effects.slice()) {
+        e.age+=dt;
+        if (e.type==='delivery' && e.age>=e.life) {
+          if (g.s.fair) {
+            g.s.shops.forEach((tier,i)=>{if(tier)burst(V.shopX(i),191,true);});
+          } else burst(e.tx,e.ty-25,false);
+          popLabel(e.tx,233,'+'+P.number(e.amount),'#ffe291',32);
+          g.effects.push({type:'spark',x:e.tx,y:e.ty,tx:V.lampX(Math.max(0,e.lights-1)),ty:124,life:0.36,age:0});
+        }
       }
-      for (const e of g.effects) e.age += dt;
-      g.effects = g.effects.filter(e => e.age < e.life).slice(-120);
-      for (const k of Object.keys(g.machinePop)) {
-        g.machinePop[k] = Math.max(0, g.machinePop[k] - dt);
-        if (!g.machinePop[k]) delete g.machinePop[k];
-      }
-      for (const key of ['giftPop','ratePop','deltaLife','celebrate']) g[key] = Math.max(0, g[key] - dt);
-      g.notice.time = Math.max(0, g.notice.time - dt);
-      const target = R.rate(g.s) * (g.s.boostLeft > 0 ? R.config.boost : 1);
-      if (target !== currentRate) {
-        g.delta = target - currentRate; g.deltaLife = 2.5; g.ratePop = 0.65; currentRate = target;
-      }
-      g.rateDisplay += (currentRate - g.rateDisplay) * (1 - Math.exp(-dt * 12));
-      if (Math.abs(g.rateDisplay - currentRate) < 0.035) g.rateDisplay = currentRate;
-      saveIn -= dt;
-      if (saveIn <= 0 || (dirtySale && (g.celebrate > 2.64 || g.s.boxes === 1))) save();
-      dirtySale = false;
+      g.effects=g.effects.filter(e=>e.age<e.life).slice(-240);
+      for (const k of Object.keys(g.machinePop)) g.machinePop[k]=Math.max(0,g.machinePop[k]-dt);
+      g.shopPop=g.shopPop.map(t=>Math.max(0,t-dt));g.guestParade=Math.max(0,g.guestParade-dt);
+      g.notice.time=Math.max(0,g.notice.time-dt);saveIn-=dt;if(saveIn<=0)save();present();
     }
     function frame(t) {
       if (active) {
@@ -136,24 +127,14 @@ const BakeryGame = (() => {
     }
     function cancel() { g.drag = null; }
     function hit(p) { return g.hits.find(b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h); }
-    function resetBelt() {
-      g.belt = F.line(g.s.route); g.erase = !!g.s.erasedRoute?.length; g.effects = [];
-      g.giftPop = 0; g.fountainLeft = 0; g.celebrate = 0;
-    }
-    function placed(choice, cell) {
-      const from = choice.from ?? null, type = choice.type;
-      if (g.s.machines[cell]) { note('这格已有机器，换个空格'); return false; }
-      let next = g.s;
-      if (from === null && !next.stock[type]) {
-        next = R.buy(next, type);
-        if (next === g.s) { g.overlay = {kind:'shop', type}; return false; }
-      }
-      next = R.place(next, type, cell, from);
-      if (next === g.s) return false;
-      const gift = next.berryGift && !g.s.berryGift;
-      g.s = next; g.selected = null; g.machinePop[cell] = 0.34; sound('pop', true);
-      note(gift ? '草莓机送到了！重新画线绕过它' : '已放好' + R.config.machines[type].name, gift ? 5 : 1.1);
-      save(); return true;
+    function placed(choice,cell) {
+      const from=choice.from ?? null,type=choice.type;
+      if (g.s.machines[cell]) {note('这格已有机器，换个空格');return false;}
+      let next=g.s;
+      if (from===null && !next.stock[type].length) next=R.buy(next,type);
+      const result=R.place(next,type,cell,from);
+      if (result===next) {if (from===null) g.overlay={kind:'shop',type};return false;}
+      g.s=result;g.selected=null;g.machinePop[cell]=0.34;sound('pop',true);note('已摆好'+R.config.machines[type].name,1);save();return true;
     }
     function down(raw) {
       if (!active) return;
@@ -194,57 +175,68 @@ const BakeryGame = (() => {
         const outlet = T.screen(T.outlet);
         if (R.valid(d.path) && (cell === 24 || Math.hypot(p.x - outlet.x, p.y - outlet.y) < 65)) {
           const next = R.setRoute(g.s, d.path);
-          if (next !== g.s) { g.s = next; resetBelt(); save(); }
+          if (next !== g.s) { g.belt=F.reroute(g.belt,g.s,next.route);g.s=next;save(); }
           g.erase = false; sound('pop', true); note('接通啦！面团出发', 1.6);
         } else if (d.tapMachine && Math.hypot(p.x - d.start.x, p.y - d.start.y) < 10) {
-          g.selected = {type:g.s.machines[0],from:0};
+          g.overlay={kind:'machine',cell:0};
         } else note('还差一段，从入口连到右下礼盒', 2.2);
         return;
       }
       if (d.mode === 'rack') {
-        if (g.s.stock[d.type]) { g.selected = {type:d.type,from:null}; sound('tick'); }
+        if (g.s.stock[d.type].length) { g.selected = {type:d.type,from:null}; sound('tick'); }
         else g.overlay = {kind:'shop', type:d.type};
-      } else if (d.from !== null && d.from !== undefined && p.y >= 1060 && p.y <= 1240) {
+      } else if (d.from !== null && d.from !== undefined && p.y >= 1133 && p.y <= 1250) {
         g.s = R.shelve(g.s, d.from); g.selected = null; save(); note('已收回机器架');
       } else if (d.from === cell && Math.hypot(p.x - d.start.x, p.y - d.start.y) < 12) {
-        g.selected = {type:d.type,from:d.from};
+        g.overlay={kind:'machine',cell};
       } else if (cell >= 0) placed(d, cell);
     }
     function act(id) {
-      g.selected = null; const m = g.overlay;
+      const m=g.overlay;g.selected=null;
       if (id.startsWith('ad/')) {
-        const ad = id.split('/')[1];
-        if (!m || (ad === 'skip' && (m.kind !== 'shop' || !R.canSkip(g.s,m.type))) ||
-            (ad === 'offline' && !g.s.offline) || (ad === 'boost' && m.kind !== 'boost')) return;
-        g.s = {...g.s, ads:{...g.s.ads,[ad]:g.s.ads[ad]+1}};
-        g.overlay = {kind:'ad',ad,left:R.config.adSeconds,type:m.type}; save(); return;
+        const ad=id.split('/')[1],parent={fair:'report',offline:'offline',guest:'guest'}[ad];
+        if (m?.kind!==parent || !R.canAd(g.s,ad,now())) return;
+        g.s={...g.s,ads:{...g.s.ads,[ad]:g.s.ads[ad]+1}};
+        g.overlay={kind:'ad',ad,left:R.config.adSeconds,parent};save();return;
       }
-      switch (id) {
-        case 'settings': case 'records': case 'order': case 'shift': g.overlay = {kind:id}; break;
-        case 'upgrade': g.overlay = {kind:'shop',type:'level'}; break;
-        case 'close': g.overlay = null; break;
-        case 'cancelAd': g.overlay = m.ad === 'offline' ? {kind:'offline'} : null; break;
-        case 'boost':
-          if (!g.s.route.length) note('先接通一条流水线，再来冲刺');
-          else if (g.s.boostLeft > 0) note('蛋糕冲刺还剩 ' + Math.ceil(g.s.boostLeft) + ' 秒');
-          else g.overlay = {kind:'boost'}; break;
-        case 'erase':
-          if (g.s.route.length) g.s = R.erase(g.s);
-          else if (g.s.erasedRoute?.length) g.s = R.setRoute(g.s, g.s.erasedRoute);
-          else { note('从左上入口起笔，沿原路回划就能擦'); break; }
-          resetBelt(); g.notice.time = 0; save(); break;
-        case 'collect': g.s = R.claimOffline(g.s); g.overlay = null; sound('coin', true); save(); break;
-        case 'claimOrder': g.s = R.claimOrder(g.s); g.overlay = null; sound('cake', true); save(); break;
-        case 'sound': g.s = {...g.s,sound:!g.s.sound}; save(); break;
-        case 'buy': {
-          const next = R.buy(g.s,m.type); if (next === g.s) break;
-          g.s = next; g.overlay = null;
-          if (m.type !== 'level') g.selected = {type:m.type,from:null};
-          note(m.type === 'level' ? '入口提速啦！' : '买到了，点个空格摆下'); sound('coin',true); save(); break;
+      if (id.startsWith('store/')) {g.overlay={kind:'store',i:Number(id.slice(6))};return;}
+      if (id.startsWith('recipe/')) {g.overlay={kind:'recipe',i:Number(id.slice(7))};return;}
+      switch(id) {
+        case 'settings':case 'records':case 'shift':case 'book':case 'second':case 'guest':g.overlay={kind:id};break;
+        case 'city': if (g.s.citySeen) g.overlay={kind:'city'};break;
+        case 'upgrade':g.overlay={kind:'shop',type:'level'};break;
+        case 'close':g.overlay=null;break;
+        case 'cancelAd':g.overlay={kind:m.parent};break;
+        case 'erase':g.erase=!g.erase;note(g.erase?'从入口画新路，接好才换线':'继续用原路线');break;
+        case 'collect':g.s=R.claimOffline(g.s);g.overlay=null;sound('coin',true);break;
+        case 'takeFair':g.s={...g.s,report:null};g.overlay=null;break;
+        case 'fair': {
+          const next=R.startFair(g.s);
+          if (next===g.s) {note(!g.s.route.length?'先画线开工':'每批出货都在攒灯笼，亮满十盏就能开');break;}
+          g.s=next;sound('cake',true);break;
         }
-        case 'newShift':
-          g.s = {...R.newShift(g.s),shiftBoxes:g.s.boxes}; g.overlay = null; resetBelt(); save(); break;
+        case 'sound':g.s={...g.s,sound:!g.s.sound};break;
+        case 'build': {
+          const next=R.buildShop(g.s,m.i);if(next===g.s)break;
+          g.s=next;g.shopPop[m.i]=1.5;g.overlay=null;
+          note(next.shops[m.i]===1 ? R.shops[m.i].name+'开张啦！' : '新店面落成！',2);sound('cake',true);break;
+        }
+        case 'buy': {
+          const next=R.buy(g.s,m.type);if(next===g.s)break;
+          g.s=next;g.overlay=null;if(m.type!=='level')g.selected={type:m.type,from:null};
+          sound('coin',true);break;
+        }
+        case 'improve': {
+          const next=R.upgrade(g.s,m.cell);if(next===g.s)break;
+          g.s=next;const lv=next.levels[m.cell];g.machinePop[m.cell]=0.34;
+          if ([5,10,15].includes(lv)) {const p=T.screen(T.point(m.cell));burst(p.x,p.y,true);note('突破 Lv.'+lv+'！加工系数 ×'+(1+lv/5));sound('cake',true);}
+          g.overlay=null;break;
+        }
+        case 'move':g.selected={type:g.s.machines[m.cell],from:m.cell};g.overlay=null;break;
+        case 'shelve':g.s=R.shelve(g.s,m.cell);g.overlay=null;break;
+        case 'newShift':g.s={...g.s,shiftStarted:false,shiftBoxes:g.s.boxes};g.erase=true;g.overlay=null;break;
       }
+      present();save();
     }
     function hide() {
       if (!active) return;
@@ -253,10 +245,10 @@ const BakeryGame = (() => {
     function show() {
       if (active) return;
       active = true; lastFrame = null; g.selected = null;
-      g.s = R.open(g.s, now()); g.overlay = g.s.offline ? {kind:'offline'} : null;
+      g.belt.recent=[];g.s=R.open(g.s,now());g.overlay=null;present();
       save(); resize(); draw();
     }
-    resize(); save(); draw();
+    present();resize(); save(); draw();
     platform.bind({down,move,up,cancel,hide,show,resize}); platform.frame(frame);
     return g;
   }
@@ -273,4 +265,3 @@ const BakeryGame = (() => {
   return { start, create };
 })();
 if (typeof module !== 'undefined') module.exports = BakeryGame;
-

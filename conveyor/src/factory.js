@@ -4,81 +4,86 @@ const Factory = (() => {
   const R = typeof require === 'function' ? require('./rules') : Rules;
   const T = typeof require === 'function' ? require('./track') : Track;
   function line(route) {
-    return { track: T.build(route), parcels: [], nextIn: 0, sequence: 0, travel: 0,
-      queue: [], displayTravel: 0, displayMachines: null };
+    return {track:T.build(route),parcels:[],nextIn:0,travel:0,sequence:0,recent:[],previous:[]};
   }
-  // State for a parcel changes only as it actually passes each machine.
-  function advance(s, belt, dt, event) {
-    const boosted = Math.min(dt, s.boostLeft);
-    const elapsed = dt + boosted * (R.config.boost - 1);
-    const remaining = s.boostLeft - dt;
-    let next = { ...s, seconds: s.seconds + dt, boostLeft: remaining > 1e-8 ? remaining : 0 };
-    if (!s.route.length) return next;
-    belt.travel += elapsed * R.config.beltSpeed;
-    belt.nextIn -= elapsed;
-    const interval = R.interval(s.level);
-    while (belt.nextIn <= 0) {
-      belt.parcels.push({ id: ++belt.sequence, d: -R.config.beltSpeed * (elapsed + belt.nextIn),
-        marker: 0, item: R.raw(), pop: 0 });
-      belt.nextIn += interval;
-    }
-    for (const parcel of belt.parcels) {
-      parcel.d += R.config.beltSpeed * elapsed;
-      parcel.pop = Math.max(0, parcel.pop - dt);
-      while (parcel.marker < belt.track.marks.length && parcel.d >= belt.track.marks[parcel.marker].d) {
-        const { cell } = belt.track.marks[parcel.marker++];
-        if (!s.machines[cell]) continue;
-        const prev = parcel.item;
-        parcel.item = R.process(prev, s.machines[cell]);
-        if (prev.unit !== parcel.item.unit || prev.pieces !== parcel.item.pieces || prev.kind !== parcel.item.kind) {
-          parcel.pop = 0.36;
-          event('process', { cell, parcel, before: prev });
-        }
-      }
-      if (parcel.d >= belt.track.length) {
-        const before = next;
-        next = R.deliver(next, parcel.item);
-        event('sale', { item: parcel.item, firstCake: !before.firstCake && next.firstCake, gift: !before.creamGift });
-      }
-    }
-    belt.parcels = belt.parcels.filter(p => p.d < belt.track.length);
+  function checkpoint(belt) {
+    return {
+      route: belt.track.marks.map(mark => mark.cell),
+      nextIn: belt.nextIn,
+      travel: belt.travel,
+      sequence: belt.sequence,
+      parcels: belt.parcels,
+      previous: belt.previous.map(run => ({
+        route: run.track.marks.map(mark => mark.cell),
+        parcels: run.parcels,
+        layout: run.layout
+      }))
+    };
+  }
+  function resume(route, saved) {
+    const belt = line(route);
+    if (!Array.isArray(saved?.route) || saved.route.join() !== route.join() ||
+        !Array.isArray(saved.parcels) || !Array.isArray(saved.previous) || !Number.isFinite(saved.nextIn)) return belt;
+    belt.nextIn = saved.nextIn;
+    belt.travel = saved.travel;
+    belt.sequence = saved.sequence;
+    belt.parcels = saved.parcels;
+    belt.previous = saved.previous.map(run => ({...run, track: T.build(run.route)}));
+    return belt;
+  }
+  // Finish work already in flight, even if the owner draws several new routes in succession.
+  function reroute(belt,old,route) {
+    const next=line(route);
+    next.nextIn=belt.nextIn;next.sequence=belt.sequence;next.recent=belt.recent;
+    next.previous=belt.previous.slice();
+    if(belt.parcels.length)next.previous.push({track:belt.track,parcels:belt.parcels,layout:{
+      machines:old.machines,levels:old.levels,shops:old.shops
+    }});
     return next;
   }
-  // Draw upcoming batches earlier, then hand the same IDs to the live parcels.
-  // At the outlet, displayed and actual distance coincide for every batch.
-  function updateQueue(s, belt, dt, onProcess) {
-    if (!s.route.length) return;
-    const track = belt.track, ratio = 1.8 / R.config.beltSpeed;
-    const lead = (1 - ratio) * Math.min(track.length, belt.travel);
-    belt.displayTravel = ratio * belt.travel + lead;
-    const previous = new Map(belt.queue.map(p => [p.id, p]));
-    const layoutChanged = belt.displayMachines !== s.machines;
-    belt.displayMachines = s.machines;
-    belt.queue = [];
-    function show(id, d, actual) {
-      const old = previous.get(id);
-      // A moved machine affects only work the simulation has yet to process.
-      const base = layoutChanged ? actual : old;
-      let marker = base?.marker ?? 0, item = base?.item ?? R.raw();
-      let pop = Math.max(0, (old?.pop || 0) - dt);
-      while (marker < track.marks.length && track.marks[marker].d <= d) {
-        const {cell} = track.marks[marker++];
-        if (!s.machines[cell]) continue;
-        const before = item;
-        item = R.process(before, s.machines[cell]);
-        if (marker > (old?.marker || 0) && (item.unit !== before.unit || item.pieces !== before.pieces || item.kind !== before.kind)) {
-          pop = 0.36;
-          onProcess(cell, item, before);
-        }
+  function moveParcels(run,layout,elapsed,dt,end,speed,sales,event) {
+    for(const parcel of run.parcels) {
+      parcel.d+=R.config.beltSpeed*elapsed;parcel.pop=Math.max(0,parcel.pop-dt);
+      while(parcel.marker<run.track.marks.length && parcel.d>=run.track.marks[parcel.marker].d) {
+        const {cell}=run.track.marks[parcel.marker++],before=parcel.item;
+        parcel.item=R.atCell(layout,before,cell);
+        if(parcel.item!==before) {parcel.pop=0.36;event('process',{cell,item:parcel.item,before});}
       }
-      belt.queue.push({id, d, marker, item, pop});
+      if(parcel.d>=run.track.length) sales.push({time:end-(parcel.d-run.track.length)/speed,item:parcel.item});
     }
-    for (const p of belt.parcels) show(p.id, ratio * p.d + lead, p);
-    const spacing = R.interval(s.level) * R.config.beltSpeed * ratio;
-    let id = belt.sequence;
-    for (let d = lead - belt.nextIn * R.config.beltSpeed * ratio; d >= 0; d -= spacing) show(++id, d);
+    run.parcels=run.parcels.filter(p=>p.d<run.track.length);
   }
-  return { line, advance, updateQueue };
+  function segment(s,belt,dt,event) {
+    const speed=s.fair ? R.config.fairSpeed : 1,elapsed=dt*speed;
+    belt.travel+=elapsed*R.config.beltSpeed;belt.nextIn-=elapsed;
+    while(belt.nextIn<=0) {
+      belt.parcels.push({id:++belt.sequence,d:-(elapsed+belt.nextIn)*R.config.beltSpeed,marker:0,item:R.raw(),pop:0});
+      belt.nextIn+=R.interval(s.level);
+    }
+    const sales=[];
+    for(const run of [...belt.previous,belt])
+      moveParcels(run,run.layout||s,elapsed,dt,s.seconds+dt,R.config.beltSpeed*speed,sales,event);
+    belt.previous=belt.previous.filter(run=>run.parcels.length);
+    let next=s;
+    for(const {time,item} of sales.sort((a,b)=>a.time-b.time)) {
+      const q=R.quote(next,item),after=R.deliver(next,item),amount=after.coins-next.coins;
+      belt.recent=belt.recent.filter(sale=>time-sale.time<1-1e-8);
+      belt.recent.push({time,amount});
+      next={...after,peak:Math.max(after.peak,belt.recent.reduce((sum,sale)=>sum+sale.amount,0))};
+      event('sale',{item,lead:q.lead,amount,lights:R.lights(next),fair:s.fair});
+    }
+    return next;
+  }
+  function advance(s,belt,dt,event=()=>{}) {
+    let next=s;
+    while (dt>1e-8) {
+      const step=Math.min(dt,next.fair?.left ?? dt);
+      if (next.route.length) next=segment(next,belt,step,event);
+      next=R.elapseFair({...next,seconds:next.seconds+step},step);
+      dt-=step;
+    }
+    return next;
+  }
+  return {line,reroute,advance,checkpoint,resume};
 })();
-if (typeof module !== 'undefined') module.exports = Factory;
-
+if (typeof module!=='undefined') module.exports=Factory;

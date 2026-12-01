@@ -2,7 +2,7 @@
 
 const Platform = (() => {
   const key = 'marubakery.conveyor.v1';
-  const art = ['dough', 'bread', 'frosted', 'cake', 'melt', 'oven', 'cream', 'berry', 'cut', 'gift', 'hopper'];
+  const art = ['dough', 'bread', 'frosted', 'cake', 'melt', 'oven', 'cream', 'berry', 'cut', 'gift', 'hopper', 'street', 'coast', 'shadows', 'crisp', 'coal', 'crumb', 'batter', 'sundae', 'freezer', 'tower', 'snow', 'lava', 'ice', 'bear', 'rabbit', 'penguin', 'lantern', ...Array.from({length:9}, (_,i)=>'shop'+Math.floor(i/3)+'-'+(1+i%3))];
   const soundNames = ['tick', 'pop', 'coin', 'cake'];
   function storage(read, write) {
     return {
@@ -51,13 +51,13 @@ const Platform = (() => {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (AC) { try { sound.ctx = new AC(); } catch (_) {} }
       },
-      tone(name) {
+      tone(name, pitch = 1) {
         const ac = sound.ctx;
         if (!ac || ac.state !== 'running') return;
         const notes = { tick: [390], pop: [520, 700], coin: [880, 1180], cake: [660, 825, 990, 1320] }[name];
         notes.forEach((f, i) => {
           const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.065;
-          o.type = 'sine'; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0.0001, t);
+          o.type = 'sine'; o.frequency.setValueAtTime(f * pitch, t); g.gain.setValueAtTime(0.0001, t);
           g.gain.exponentialRampToValueAtTime(0.07, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
           o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.14);
         });
@@ -98,7 +98,7 @@ const Platform = (() => {
           const a = api.createInnerAudioContext(); a.src = 'assets/' + name + '.wav'; a.volume = 0.36; sounds[name] = a;
         }
       },
-      tone(name) { if (sounds[name]) { sounds[name].stop(); sounds[name].play(); } }
+      tone(name, pitch = 1) { if (sounds[name]) { sounds[name].stop(); sounds[name].playbackRate = pitch; sounds[name].play(); } }
     };
   }
   async function images(platform) {
@@ -117,4 +117,3 @@ const Platform = (() => {
   return { browser, wechat, images, layout, art };
 })();
 if (typeof module !== 'undefined') module.exports = Platform;
-
