@@ -83,8 +83,10 @@
     }
     function sound(name){
       try{
+        const step=name.startsWith('note')?Number(name.slice(4)):0;
+        const sample=Math.min(6,step),pitch=Math.pow(2,(step-sample)/12);
         if(audioContext&&audioContext.state==='running'){
-          const melody=[392,494,587,698,784,988,1175],f=melody[Number(name.slice(4))];
+          const melody=[392,494,587,698,784,988,1175],f=melody[sample]*pitch;
           const tones=name==='finish'?[523,659,784,1047]:name==='latch'?[185,280]:name==='drop'?[460,700]:[f,f*2];
           const duration=name==='finish'?.75:name==='latch'||name==='drop'?.14:.35;
           const now=audioContext.currentTime;
@@ -98,8 +100,10 @@
           });
           return;
         }
-        let a=sounds[name];
-        if(!a){a=mini?wx.createInnerAudioContext():new Audio();a.src='assets/'+name+'.wav';a.volume=.55;sounds[name]=a;}
+        const file=name.startsWith('note')?'note'+sample:name;
+        let a=sounds[file];
+        if(!a){a=mini?wx.createInnerAudioContext():new Audio();a.src='assets/'+file+'.wav';a.volume=.55;sounds[file]=a;}
+        if('playbackRate' in a){a.playbackRate=pitch;if('preservesPitch' in a)a.preservesPitch=false;}
         if(mini){a.stop();a.play();}else{a.currentTime=0;const p=a.play();if(p)p.catch(()=>{});}
       }catch(_){}
     }

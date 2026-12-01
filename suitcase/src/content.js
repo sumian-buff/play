@@ -5,67 +5,96 @@
   'use strict';
   const one = [[0, 0]], tall = [[0, 0], [0, 1]], long = [[0, 0], [1, 0]];
   const items = {
-    ice:    { name: '小冰块', habit: '想找一瓶汽水吹吹气', shape: one, tilt: -9, mystery: ['柠檬冰', '星星冰'] },
-    soda:   { name: '橘子汽水', habit: '最怕被挤，最爱冰凉', shape: tall, tilt: 7, mystery: ['蜜橘汽水', '落日汽水'] },
-    cat:    { name: '胖橘', habit: '睡醒前谁也别碰我的鱼', shape: [[0,0],[0,1],[1,1]], tilt: -3, mystery: ['招财橘', '奶油橘'] },
-    fish:   { name: '小鱼干', habit: '躲得过冰箱，躲不过猫', shape: long, tilt: -6, mystery: ['黄金鱼干', '蜜汁鱼干'] },
-    durian: { name: '小榴莲', habit: '真心想跟大家贴贴', shape: tall, tilt: -9, mystery: ['奶油榴莲', '金枕榴莲'] },
-    sock:   { name: '条纹袜', habit: '臭味相投才是朋友', shape: one, tilt: 13, mystery: ['幸运袜', '香芋袜'] },
-    clock:  { name: '叮铃钟', habit: '猫咪起床，我就下班', shape: one, tilt: 9, mystery: ['薄荷钟', '旅行钟'] },
-    apple:  { name: '小苹果', habit: '做梦都想泡个汽水澡', shape: one, tilt: -8, mystery: ['蜜糖苹果', '晚霞苹果'] }
+    ice:    { name: '小冰块', habit: '想找一瓶汽水吹吹气', shape: one, tilt: -9 },
+    soda:   { name: '橘子汽水', habit: '最怕被挤，最爱冰凉', shape: tall, tilt: 7 },
+    cat:    { name: '胖橘', habit: '睡醒前谁也别碰我的鱼', shape: [[0,0],[0,1],[1,1]], tilt: -3 },
+    fish:   { name: '小鱼干', habit: '躲得过冰箱，躲不过猫', shape: long, tilt: -6 },
+    durian: { name: '小榴莲', habit: '真心想跟大家贴贴', shape: tall, tilt: -9 },
+    sock:   { name: '条纹袜', habit: '臭味相投才是朋友', shape: one, tilt: 13 },
+    clock:  { name: '叮铃钟', habit: '猫咪起床，我就下班', shape: one, tilt: 9 },
+    apple:  { name: '小苹果', habit: '做梦都想泡个汽水澡', shape: one, tilt: -8 }
   };
-  // Event order also resolves competing reactions, e.g. a frozen bell cannot wake a cat.
   const reactions = [
-    ['hush','ice','clock','冻住铃铛','叮……怎么没声了？',36],
-    ['wrap','sock','durian','臭味相投','这味儿，我懂！',42],
-    ['wake','clock','cat','叫醒服务','鱼呢？我的梦呢？',-32],
-    ['chill','ice','soda','冰镇汽水','透心凉！',45],
-    ['feast','fish','cat','猫吞鱼干','这是我的了！',48],
-    ['bump','cat','soda','胖肚顶瓶','借过，肚子过不去！',60],
-    ['spritz','soda','apple','气泡苹果','咕噜，泡了个甜水澡！',50],
-    ['slush','ice','apple','苹果冰沙','我的脸冰红了！',32],
-    ['coolfish','ice','fish','冷藏鱼干','新鲜到尾巴都翘了！',26],
-    ['snack','apple','cat','饭后甜点','喵，再来一口。',46],
-    ['ring','clock','soda','摇摇汽水','铃声把泡泡摇醒啦！',35],
-    ['pillow','sock','cat','软袜猫枕','呼噜……别抽走。',30],
-    ['smell','durian','*','榴莲来串门','谁把窗户关了？',-18],
-    ['lucky','*','*','神秘行李','藏了一颗跳跳糖！',65]
-  ].map(([id,a,b,name,line,points]) => ({id,a,b,name,line,points}));
-  // Pockets are already packed. Each rectangle is [column,row,width,height].
-  // Strings list the actual luggage in tray order. Fixed placements use its index.
-  const levels = [
-    ['冰镇出发',4,[[2,0,2,4],[0,2,2,2],[1,1,1,1]],'soda ice',[[0,0,0,0]],[130,190]],
-    ['胖橘的午餐',4,[[3,0,1,4],[0,2,3,2]],'cat fish apple',[],[200,290]],
-    ['气泡野餐',4,[[3,0,1,4],[0,3,3,1]],'ice soda apple cat fish',[],[500,810]],
-    ['有味道的旅行',4,[[0,3,4,1]],'durian sock cat fish soda ice apple',[[0,0,0,0]],[620,1050]],
-    ['别叫醒胖橘',4,[[0,0,3,1]],'clock cat fish ice apple soda durian sock',[[0,3,0,0]],[750,1300]],
-    ['末班冷藏车',5,[[0,0,2,3]],'cat ice fish clock soda durian sock apple ice',[[4,4,1,0]],[920,1550]],
-    ['一箱子坏脾气',5,[[0,0,1,4]],'durian soda sock cat fish ice clock apple soda apple',[[0,1,0,0],[6,4,3,0]],[1050,1850]],
-    ['全员出逃',5,[],'cat fish ice soda sock durian apple clock cat fish soda',[[0,0,0,0],[5,4,0,0]],[1450,2750]]
-  ].map(([name,w,pockets,list,pins,targets],i) => ({
-    id:i+1, name,w,h:4,pockets,targets,
-    pieces:list.split(' ').map((type,n)=>({id:'p'+n,type})),
-    fixed:Object.fromEntries(pins.map(([n,x,y,r])=>['p'+n,{x,y,r}]))
-  }));
-  function random(seed) {
-    return () => { seed = (Math.imul(1664525,seed) + 1013904223) >>> 0; return seed/4294967296; };
+    ['chill','ice','soda','冰镇汽水','透心凉！',100,'谁给橘子汽水开了冷气？'],
+    ['feast','cat','fish','猫吞鱼干','这是我的了！',120,'少了两格鱼，多了一圈肚皮。'],
+    ['bump','cat','soda','胖肚顶瓶','借过，肚子过不去！',140,'吃饱了再去挤瓶子试试。'],
+    ['spritz','soda','apple','气泡苹果','咕噜，泡了个甜水澡！',110,'苹果只肯泡冒泡或冰凉的澡。'],
+    ['slush','ice','apple','苹果冰沙','我的脸冰红了！',80,'红扑扑的脸贴了个冰袋。'],
+    ['coolfish','ice','fish','冷藏鱼干','新鲜到尾巴都翘了！',70,'鱼干也想住冷藏室。'],
+    ['snack','apple','cat','饭后甜点','喵，再来一口。',90,'谁在猫碗里放了水果？'],
+    ['ring','clock','soda','摇摇汽水','铃声把泡泡摇醒啦！',90,'瓶盖里藏着一场起床号。'],
+    ['pillow','sock','cat','软袜猫枕','呼噜……别抽走。',80,'袜子上怎么全是猫毛？'],
+    ['wrap','sock','durian','臭味相投','这味儿，我懂！',130,'找个弹力十足的防臭罩。'],
+    ['hush','ice','clock','冻住铃铛','叮……怎么没声了？',90,'冰箱里谁在按贪睡键？'],
+    ['muffle','sock','clock','袜套消音','捂严实了，睡懒觉！',80,'给闹铃戴一顶软帽子。'],
+    ['platter','apple','fish','海鲜果盘','意外地很搭嘛！',70,'海味拼盘上还缺一口脆甜。'],
+    ['smell','durian','*','榴莲串门','谁把窗户关了？',-40,'隔壁没穿袜，大家眼冒金星。'],
+    ['wake','clock','cat','吓飞胖橘','鱼呢？我的梦呢？',-50,'猫做的美梦最怕几点钟？']
+  ].map(([id,a,b,name,line,points,clue])=>({id,a,b,name,line,points,clue}));
+  const stickers=[
+    ['crystal','双倍冰晶','冰块反应基础分 +80','❄'],
+    ['fuse','加冰导火索','冰块反应额外 +1 连爆','ϟ',true],
+    ['bag','隔味真空袋','榴莲不再熏晕邻居','袋'],
+    ['food','大胃王猫粮','吞鱼后，后续反应得分 ×1.5','鱼',true],
+    ['party','气泡派对','汽水激活就起泡，能接苹果','泡'],
+    ['ear','静音耳塞','闹钟与猫改为 +100 的好反应','♪'],
+    ['boost','多米诺助推','达到 ×5 后，每条边再加 1 连爆','»',true],
+    ['twins','双起点贴纸','可指定第二个起点，共用倍率','ϟϟ',true],
+    ['wrap','防震泡泡纸','每次同时分叉额外 +250 分','⑂'],
+    ['candy','幸运跳跳糖','收尾奖励为最高连爆 ×60 分','糖']
+  ].map(([id,name,desc,icon,gold=false])=>({id,name,desc,icon,gold}));
+  const stickerById=Object.fromEntries(stickers.map(s=>[s.id,s]));
+  function template(id,station,name,w,pockets,list,targets,pins=[],guide=null){
+    const pieces=list.split(' ').map((type,i)=>({id:'p'+i,type}));
+    const fixed=Object.fromEntries(pins.map(([i,x,y,r=0])=>['p'+i,{x,y,r}]));
+    return {id,station,name,w,h:4,pockets,pieces,targets,fixed,guide,
+      starter:pieces.find(it=>it.type===(station===2?'sock':'ice')).id};
   }
-  function daily(date, extra=0) {
-    const day = Number(date.replace(/-/g,''));
-    const pick = random((day ^ Math.imul(extra+1,2654435761))>>>0);
-    // A fresh itinerary each day; bonus tickets visit the next case in the route.
-    const base = levels[2 + ((day+extra)%6)];
-    const flip = pick() < .5;
-    const pockets=base.pockets.map(([x,y,w,h])=>flip?[base.w-x-w,base.h-y-h,w,h]:[x,y,w,h]);
-    const fixed={};
-    for (const [id,p] of Object.entries(base.fixed)) {
-      const shape=items[base.pieces.find(it=>it.id===id).type].shape;
-      const w=1+Math.max(...shape.map(c=>c[0])), h=1+Math.max(...shape.map(c=>c[1]));
-      fixed[id]=flip?{x:base.w-p.x-w,y:base.h-p.y-h,r:2}:{...p};
+  function tutorial(id,name,y,flipped){
+    const x=flipped?3:0,catX=flipped?0:2,singleX=flipped?2:1;
+    const pockets=[[0,y===0?2:0,4,2],[flipped?0:3,y,1,1]];
+    const guide={ice:[[singleX,y],[singleX,y+1]],apple:[[singleX,y+1],[singleX,y]],cat:[[catX,y,flipped?3:0]]};
+    return template(id,1,name,4,pockets,'soda ice apple cat',[250,550,900],[[0,x,y]],guide);
+  }
+  const pools=[
+    [tutorial('1a','冰镇出发',0,false),tutorial('1b','午后站台',2,true)],
+    [template('2a',2,'榴莲过安检',4,[[0,0,4,1],[0,1,2,1]],'sock durian cat clock ice soda',[450,1200,2100],[[5,0,3,1]]),
+     template('2b',2,'袜子值班',4,[[0,3,4,1],[2,2,2,1]],'sock durian cat ice clock soda',[450,1200,2100],[[1,0,0,1]])],
+    [template('3a',3,'海边野餐',4,[[0,0,4,1]],'ice soda cat fish apple clock sock apple',[800,2200,3800],[[1,3,1]]),
+     template('3b',3,'山间汽水铺',4,[[0,3,4,1]],'ice fish cat soda clock apple sock ice',[800,2200,3800])],
+    [template('4a',4,'夜市换乘',5,[[0,0,5,1],[4,1,1,1]],'ice clock cat fish soda sock durian apple apple',[1000,2800,4800]),
+     template('4b',4,'海风夜班',5,[[0,3,5,1],[0,2,1,1]],'ice clock cat soda fish sock durian apple ice',[1000,2800,4800])],
+    [template('5a',5,'环游终点',5,[],'ice cat fish soda sock durian clock apple cat fish soda',[1600,3700,6400]),
+     template('5b',5,'落日码头',5,[],'ice fish cat soda apple clock sock cat soda durian durian',[1600,3700,6400])]
+  ];
+  const levels=pools.flat(),byId=Object.fromEntries(levels.map(l=>[l.id,l]));
+  function random(seed){
+    return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  }
+  function shuffle(list,pick){
+    const out=list.slice();
+    for(let i=out.length-1;i>0;i--){const j=Math.floor(pick()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
+    return out;
+  }
+  function itinerary(seed){
+    const pick=random(seed);return pools.map(pool=>pool[Math.floor(pick()*pool.length)].id);
+  }
+  function offers(owned,stars,seed,previous=[]){
+    // On a refresh, keep unseen choices ahead of previously displayed choices.
+    const pick=random(seed),pool=shuffle(stickers.filter(s=>!owned.includes(s.id)),pick);
+    pool.sort((a,b)=>Number(previous.includes(a.id))-Number(previous.includes(b.id)));
+    const cards=pool.slice(0,3);
+    if(stars===3&&!cards.some(s=>s.gold)){
+      const rare=pool.find(s=>s.gold);if(rare)cards[2]=rare;
     }
-    const pieces=base.pieces.slice();
-    for(let i=pieces.length-1;i>0;i--){const j=Math.floor(pick()*(i+1)); [pieces[i],pieces[j]]=[pieces[j],pieces[i]];}
-    return {...base,id:'daily',name:extra?'加开的今日箱':'今日箱子',pockets,fixed,pieces,date,extra};
+    return cards.map(s=>s.id);
   }
-  return {items,reactions,levels,daily};
+  function daily(date,extra=0){
+    const seed=(Number(date.replace(/-/g,''))^Math.imul(extra+1,2654435761))>>>0,pick=random(seed);
+    const base=pools[4][Math.floor(pick()*pools[4].length)];
+    const pieces=shuffle(base.pieces,pick);
+    return {...base,id:'daily',name:extra?'今日特快箱':'今日旅程',date,extra,pieces,
+      targets:extra?[2500,4600,7200]:base.targets,initial:shuffle(stickers,pick).slice(0,2).map(s=>s.id),seed};
+  }
+  return {items,reactions,stickers,stickerById,pools,levels,byId,random,itinerary,offers,daily};
 });

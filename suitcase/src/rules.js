@@ -20,6 +20,8 @@
     if(!p||![p.x,p.y,p.r].every(Number.isInteger)||p.r<0||p.r>3)return false;
     const item=L.pieces.find(it=>it.id===id);
     if(!item)return false;
+    const slots=L.guide?.[item.type];
+    if(slots&&!slots.some(([x,y,r])=>p.x===x&&p.y===y&&(r===undefined||p.r===r)))return false;
     const cells=cellsOf(item,p);
     if(cells.some(([x,y])=>x<0||y<0||x>=L.w||y>=L.h||pocket(L,x,y)))return false;
     for(const other of L.pieces){
@@ -32,82 +34,128 @@
     return L.pieces.every(it=>valid(L,placed,it.id,placed[it.id])) &&
       Object.entries(L.fixed).every(([id,p])=>placed[id]&&['x','y','r'].every(k=>p[k]===placed[id][k]));
   }
-  function touches(a,b){return a.some(([x,y])=>b.some(([u,v])=>Math.abs(x-u)+Math.abs(y-v)===1));}
-  function allowed(rule,a,b){
-    switch(rule.id){
-      case 'hush': return !b.quiet;
-      case 'wrap': return !b.wrapped;
-      case 'chill': return !b.cold;
-      case 'wake': return !a.quiet&&!b.awake;
-      case 'ring': return !a.quiet;
-      case 'feast': return !a.eaten&&!b.awake&&!b.fat;
-      case 'bump': return a.fat;
-      case 'spritz': return a.cold||a.foamy;
-      case 'snack': return b.fat;
-      case 'pillow': return !b.awake;
-      case 'smell': return !a.wrapped && b.type!=='sock' && b.type!=='durian';
-      case 'coolfish': return !b.eaten;
-      case 'lucky': return a.magic&&!a.spent;
-      default: return true;
+  const ruleByPair=new Map(),byId=Object.fromEntries(C.reactions.map(r=>[r.id,r]));
+  const pair=(a,b)=>[a,b].sort().join('/');
+  for(const r of C.reactions.filter(r=>r.points>0))ruleByPair.set(pair(r.a,r.b),r);
+  const breakfast={id:'breakfast',points:100,name:'起床开饭',line:'闹铃一响，开罐头！'};
+  function contact(a,b){
+    for(const start of a.cells)for(const end of b.cells){
+      if(Math.abs(start[0]-end[0])+Math.abs(start[1]-end[1])===1)return [start,end];
     }
+    return null;
   }
-  function transform(id,a,b){
-    switch(id){
-      case 'hush': b.quiet=true; break;
-      case 'wrap': b.wrapped=true; break;
-      case 'wake': b.awake=true; break;
-      case 'chill': b.cold=true; break;
-      case 'feast': a.eaten=true; b.fat=true; b.cells=b.cells.concat(a.cells); break;
-      case 'bump': case 'ring': b.foamy=true; break;
-      case 'lucky': a.spent=true; break;
+  function evaluate(L,placed,options={}){
+    const has=new Set(options.stickers||[]);
+    const actors=L.pieces.filter(it=>placed[it.id]).map(it=>({...it,cells:cellsOf(it,placed[it.id])}));
+    // Within a wave read the board top-to-bottom, left-to-right, independent of the reaction table and tray.
+    const coord=it=>Math.min(...it.cells.map(([x,y])=>y*L.w+x));
+    actors.sort((a,b)=>coord(a)-coord(b));
+    const active=new Set(),used=new Set(),events=[],waves=[],guards=[],blocked=new Set();
+    const chosen=(options.starts||[L.starter]).slice(0,has.has('twins')?2:1);
+    if(L.station<3)chosen[0]=L.starter;
+    const starts=[...new Set(chosen)].filter(id=>actors.some(it=>it.id===id));
+    function edge(rule,a,b,points,combo,cells){
+      return {id:rule.id,name:rule.name,line:rule.line,from:a.id,to:b.id,points,combo,cells,key:pair(a.id,b.id)};
     }
-  }
-  function eventsFor(L,placed,mystery){
-    const actors=L.pieces.filter(it=>placed[it.id]).map(it=>({...it,cells:cellsOf(it,placed[it.id]),magic:mystery?.id===it.id}))
-      .sort((a,b)=>Number(a.id.slice(1))-Number(b.id.slice(1)));
-    const events=[],used=new Set();
-    let linked=new Set(),previous=[],combo=1;
-    // An edge can fire once. Rebuild contacts after each event because the cat can occupy the fish's space.
-    for(;;){
-      let choice=null;
-      for(const a of actors)for(const b of actors){
-        if(a===b||a.eaten||b.eaten||!touches(a.cells,b.cells))continue;
-        for(let index=0;index<C.reactions.length;index++){
-          const rule=C.reactions[index];
-          if((rule.a!=='*'&&a.type!==rule.a)||(rule.b!=='*'&&b.type!==rule.b)||!allowed(rule,a,b))continue;
-          const key=[rule.id,a.id,b.id].join('/');
-          if(used.has(key))continue;
-          const near=previous.includes(a.id)||previous.includes(b.id);
-          const inChain=linked.has(a.id)||linked.has(b.id);
-          // Resolve protective and disruptive contacts first, then follow the active golden thread.
-          const rank=rule.id==='lucky'?-21:index<3?index-20:(inChain?(near?0:1):2)*100+index;
-          if(!choice||rank<choice.rank)choice={a,b,rule,key,rank,inChain};
+    for(const a of actors)for(const b of actors){
+      const shield=(a.type==='sock'&&b.type==='durian')?'wrap':
+        b.type==='clock'&&a.type==='ice'?'hush':b.type==='clock'&&a.type==='sock'?'muffle':null;
+      if(!shield)continue;
+      const cells=contact(a,b);if(!cells)continue;
+      b.safe=true;guards.push(edge(byId[shield],a,b,0,0,cells));
+    }
+    const penalties=[];
+    for(const a of actors){
+      if(a.safe||!['clock','durian'].includes(a.type))continue;
+      for(const b of actors){
+        if(a===b)continue;
+        const smell=a.type==='durian'&&!has.has('bag');
+        const wake=a.type==='clock'&&b.type==='cat'&&!has.has('ear');
+        if(!smell&&!wake)continue;
+        const cells=contact(a,b);if(!cells)continue;
+        const r=byId[smell?'smell':'wake'];
+        blocked.add(b.id);penalties.push(edge(r,a,b,r.points,0,cells));
+      }
+    }
+    function activate(it){active.add(it.id);if(it.type==='soda'&&has.has('party'))it.bubbly=true;}
+    for(const a of actors)if(starts.includes(a.id))activate(a);
+    const startup=active.size?50:0;
+    let combo=active.size?1:0,meal=false;
+    function eligible(a,b){
+      const types=pair(a.type,b.type);
+      const r=has.has('ear')&&types==='cat/clock'?breakfast:ruleByPair.get(types);
+      if(!r)return null;
+      const cat=a.type==='cat'?a:b,soda=a.type==='soda'?a:b;
+      if(r.id==='feast'&&blocked.has(cat.id))return null;
+      if(r.id==='bump'&&!cat.fat)return null;
+      if(r.id==='spritz'&&!soda.bubbly)return null;
+      return r;
+    }
+    // Freeze each frontier. New contacts and state-dependent edges open on the following beat.
+    // Recheck older sources as a grown cat or a newly chilled bottle can now touch them.
+    while(true){
+      const proposals=[],scheduled=new Set();
+      for(const a of actors){
+        if(!active.has(a.id)||blocked.has(a.id)||a.eaten)continue;
+        for(const b of actors){
+          if(a===b||b.eaten)continue;
+          const key=pair(a.id,b.id);
+          if(used.has(key)||scheduled.has(key))continue;
+          const r=eligible(a,b);if(!r)continue;
+          const cells=contact(a,b);if(!cells)continue;
+          proposals.push({a,b,r,cells});scheduled.add(key);
         }
       }
-      if(!choice)break;
-      const {a,b,rule,key,inChain}=choice;
-      used.add(key);
-      if(!inChain||rule.points<0){linked=new Set();combo=1;}
-      if(rule.points>0){combo++;linked.add(a.id);linked.add(b.id);}
-      previous=rule.points>0?[a.id,b.id]:[];
-      transform(rule.id,a,b);
-      events.push({id:rule.id,from:a.id,to:b.id,combo,points:rule.points*combo,line:rule.line,name:rule.name,key});
+      const wave=[],branches=new Map();
+      for(const {a,b,r,cells} of proposals){
+        if(a.eaten||b.eaten)continue;
+        const icy=a.type==='ice'||b.type==='ice';
+        const base=r.points+(has.has('crystal')&&icy?80:0);
+        combo+=1+Number(has.has('boost')&&combo>=5)+Number(has.has('fuse')&&icy);
+        const factor=meal&&has.has('food')?1.5:1;
+        const e=edge(r,a,b,Math.round(base*combo*factor),combo,cells);
+        e.base=base;e.factor=factor;
+        used.add(e.key);activate(b);
+        if(['chill','ring','bump'].includes(r.id))(a.type==='soda'?a:b).bubbly=true;
+        if(r.id==='feast'){
+          const cat=a.type==='cat'?a:b,fish=cat===a?b:a;
+          cat.fat=true;cat.cells=cat.cells.concat(fish.cells);fish.eaten=true;meal=true;
+          e.cat=cat.id;e.fish=fish.id;activate(cat);
+        }
+        wave.push(e);branches.set(a.id,(branches.get(a.id)||0)+1);
+        if(has.has('wrap')&&branches.get(a.id)===2)e.branchBonus=250;
+      }
+      if(!wave.length)break;
+      waves.push(wave);events.push(...wave);
     }
-    return events;
+    const bonus=has.has('candy')?combo*60:0;
+    const score=Math.max(0,startup+bonus+[...penalties,...events].reduce((n,e)=>n+e.points+(e.branchBonus||0),0));
+    return {score,combo,stars:L.targets.filter(n=>score>=n).length,starts,startup,bonus,guards,penalties,
+      blocked:[...blocked],events,waves,discoveries:[...new Set([...guards,...penalties,...events].map(e=>e.id).filter(id=>byId[id]))]};
   }
-  function evaluate(L,placed,mystery){
-    const events=eventsFor(L,placed,mystery);
-    const score=Math.max(1,50*L.pieces.filter(it=>placed[it.id]).length + events.reduce((n,e)=>n+e.points,0));
-    return {events,score,combo:Math.max(1,...events.map(e=>e.combo)),stars:1+Number(score>=L.targets[0])+Number(score>=L.targets[1])};
+  function timeline(result){
+    const beats=[];
+    if(result.guards.length)beats.push({kind:'guard',events:result.guards});
+    if(result.penalties.length)beats.push({kind:'block',events:result.penalties});
+    beats.push({kind:'start',events:[]});
+    for(const events of result.waves)beats.push({kind:'wave',events});
+    const lengths=beats.map((_,i)=>Math.max(180,650*Math.pow(.84,i)));
+    const speed=Math.min(1,4170/lengths.reduce((n,v)=>n+v,0));
+    let time=300;
+    beats.forEach((beat,i)=>{beat.at=time;time+=lengths[i]*speed;beat.end=time;});
+    return {beats,rushAt:time,stampAt:time+480,duration:time+1380};
   }
-  function preview(L,placed,id,p,mystery){
-    if(!valid(L,placed,id,p))return null;
-    const rest={...placed}; delete rest[id];
-    const prior=new Set(eventsFor(L,rest,mystery).map(e=>e.key));
-    return affected(eventsFor(L,{...rest,[id]:p},mystery),id,prior);
+  // The first station has sewn-in outlines. A novice can release anywhere inside the case.
+  function tutorialSnap(L,placed,it,x,y,r){
+    const slots=L.guide?.[it.type]||[];
+    const candidates=slots.map(([u,v,turn])=>({x:u,y:v,r:turn??r})).filter(p=>valid(L,placed,it.id,p));
+    candidates.sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));
+    return candidates[0]||null;
   }
-  function affected(events,id,prior){
-    return events.filter(e=>e.from===id||e.to===id||!prior.has(e.key));
+  function arrival(trip,result){
+    const passed=result.stars>0,hearts=trip.hearts-Number(!passed);
+    const phase=passed?(trip.index+1===trip.route.length?'postcard':'shop'):(hearts?'retry':'postcard');
+    return {hearts,phase,total:trip.total+(passed?result.score:0),peak:Math.max(trip.peak,result.combo)};
   }
-  return {shapes,pocket,cellsOf,valid,complete,evaluate,preview,affected};
+  return {shapes,pocket,cellsOf,valid,complete,evaluate,timeline,tutorialSnap,arrival};
 });
