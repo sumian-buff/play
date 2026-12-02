@@ -20,17 +20,18 @@
     ['wine','黄酒',one,'shelf',5], ['maple','天平红枫标本玻璃罩',one,'shelf',20]
   ];
   const items = Object.fromEntries(rows.map(([id,name,shape,surface,rank])=>[id,{id,name,shape,surface,rank}]));
-  items.seeds.story='初秋鲜剥，冻着留鲜。清汤不勾芡，临上桌撒几粒干桂花。';
-  items.maple.story='拾自天平山古枫林下的落叶，做成玻璃罩标本，把姑苏晚秋带回小屋。';
+  items.seeds.story='初秋鲜剥，冻着留鲜。清水加冰糖和干桂花煮开后，鲜鸡头米只煮一两分钟，不勾芡。';
+  items.noodles.story='街坊进门就报浇头。平价面馆多是红汤，白汤、过桥、秃黄油在老字号名店更常见。';
+  items.maple.story='11 月中旬到 12 月上旬，天平山脚就能赏枫。拾片落叶封进玻璃罩，留住姑苏晚秋。';
   const redTeaHint='红汤酱香太霸道，怕串了碧螺春的清香。';
   const crabHint='蟹钳太硬扎手，先用黄酒泡成醉蟹更好剥。';
   const orders={
     red:{label:'红汤面', boost:{pork:{multiplier:1.5},friedfish:{multiplier:1.5}},
-      hint:'焖肉、爆鱼贴面碗，基础分 ×1.5。茶杯要分开放。'},
+      hint:'焖肉、爆鱼贴面碗，基础分 ×1.5。茶杯另放。'},
     white:{label:'白汤面', boost:{shrimp:{combo:1}},
-      hint:'虾仁贴面碗，连锁额外 +1。面碗可以挨着茶杯。'},
+      hint:'河虾仁贴面碗，连锁额外 +1。茶杯可以挨着。'},
     dry:{label:'拌面', boost:{roe:{combo:2}},
-      hint:'秃黄油拌面，用小碟上。时令蟹膏贴面碗，连锁额外 +2。'}
+      hint:'秃黄油小碟单上，贴面碗连锁额外 +2。'}
   };
   const orderIds=Object.keys(orders);
   const pairs = [
@@ -91,7 +92,7 @@
     box('s1','平江路 · 临河茶社','tea cake seeds fan umbrella pipa',['0125','3345','#44#'],'35',
       '让茶杯挨着茶点，扇、伞和琵琶也能接力。头一道茶额外加一连。'),
     box('s2','头汤面馆','noodles pork friedfish shrimp roe tea',['012#','0345','..##'],'0',
-      '汤面分红汤、白汤，拌面讲究浇头。秃黄油拌面，用小碟上。'),
+      '汤面挑红白汤，拌面挑浇头。'),
     box('s3','拙政园 · 花窗','tea umbrella pipa crab wine fan',['0#22','3#11','455.'],'2',
       '茶、伞、琵琶能隔花窗接力。黄酒贴大闸蟹，醉蟹更好剥。',{windows:[[1,0],[1,1]]})
   ];

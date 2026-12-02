@@ -175,12 +175,16 @@
       stitchedPockets(L).forEach((p,i)=>pocketPatch(g,p,i));
       for(const [u,v] of L.windows||[]){
         const x=g.x+u*g.cell+3,y=g.y+v*g.cell+3,w=g.cell-6;
-        box(x,y,w,w,6,'#b79471','#745c46',4);
-        for(let i=0;i<3;i++){
-          const a=(i+1)*w/4;path([[x+a,y+7],[x+a,y+w-7]],'#705d4a',3);
-          path([[x+7,y+a],[x+w-7,y+a]],'#705d4a',3);
+        box(x,y,w,w,6,'#846b55','#745c46',4);
+        box(x+7,y+7,w-14,w-14,3,'#b79471','#705d4a',2);
+        const r=w*.19;
+        for(const [dx,dy] of [[0,-1],[-1,0],[1,0],[0,1]]){
+          const cx=x+w/2+dx*w*.21,cy=y+w/2+dy*w*.21;
+          const pane=[[cx,cy-r],[cx+r,cy],[cx,cy+r],[cx-r,cy]];
+          polygon(pane,grad(cy-r,2*r,['#d3e6e7','#91b7c5','#608a9f']));
+          path(pane,'#705d4a',3,true);
+          path([[cx-r*.61,cy-r*.15],[cx-r*.15,cy-r*.61]],'rgba(255,250,225,.68)',2);
         }
-        d.leaf(x+w/2,y+w/2,1.35,.3);
       }
       for(const sx of [-1,1])for(const sy of [-1,1]){
         c.save();c.translate(sx===-1?x:x+w,sy===-1?y:y+h);c.scale(-sx,-sy);

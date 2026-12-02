@@ -57,7 +57,7 @@
     }
     if(scene==='order'){
       const order=C.orders[ui.order];
-      title('苏州  /  头汤面馆','今天吃哪碗？','汤面选汤底，拌面不带汤，讲究浇头。');
+      title('苏州  /  头汤面馆','今天吃哪碗？','「来碗爆鱼，面硬点，免葱。」街坊点面，顺口就这么说。');
       function choice(id,y,art){
         const selected=ui.order===id,option=C.orders[id];
         box(51,y,648,120,selected?'#f2e2b9':'#fff8e8',16,selected?green:'#c7b18f');
@@ -73,7 +73,7 @@
       choice('dry',692,'roe');
       box(51,840,648,167,'#f8eed8',16,'#d3bc96');
       sprite(ui.order==='dry'?'noodles-dry':'noodles',70,853,162,142);
-      paragraph({red:C.redTeaHint,white:'白汤清鲜，配手剥河虾仁。',dry:'时令蟹黄蟹膏，金贵得很。面碗可以挨着茶杯。'}[ui.order],255,898,398,26,39,green);
+      paragraph({red:'巷口小店多是红汤，面想硬点、烂点，顺口说一声。',white:'白汤清鲜，配手剥河虾仁。',dry:'秃黄油用小碟单上。面碗可以挨着茶杯。'}[ui.order],255,898,398,26,39,green);
       button('confirmOrder','下单 · '+order.label,51,1060,648,89,'green');
       back('回到苏州');return;
     }
@@ -145,7 +145,7 @@
       text('柜子　·　'+stash.length+' 款',47,553,25,green);tiles(stash,595,5);
       if(sel){
         text(name(sel)+'　收藏 '+s.collection[sel]+' 件',49,978,24);
-        if(C.items[sel].story)text(C.items[sel].story,49,1008,20,green,'left',false,652);
+        if(C.items[sel].story)paragraph(C.items[sel].story,49,1001,652,20,22,green);
       }
       button('fav','♥　最爱',46,1035,278,75,sel?'paper':'off');
       button('tidy','帮我摆好看',344,1035,358,75);back();return;

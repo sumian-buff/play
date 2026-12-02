@@ -36,7 +36,7 @@
   function observation(d,L,b,ui){
     const {it,x:tapX,y:tapY}=ui.observe,rows=P.relations(L,b,it);
     const story=C.items[it.type].story;
-    const w=588,h=71+rows.length*43+52+(story?37:0),x=Math.max(25,Math.min(725-w,tapX-w/2));
+    const w=588,h=71+rows.length*43+52+(story?56:0),x=Math.max(25,Math.min(725-w,tapX-w/2));
     const y=Math.max(241,Math.min(905-h,tapY-18-h));
     d.box(x,y+4,w,h,'#b99b75',19);d.box(x,y,w,h,'#fff9e9',19,'#ac8c63');d.hit('bubble',x,y,w,h);
     d.text('观察 · '+C.items[it.type].name,x+20,y+32,30,d.ink,'left',true);
@@ -49,7 +49,7 @@
       d.text(partner==='*'?'除黄酒外的邻居':C.items[partner].name+(here?'':' · 他站'),x+96,py,22,here?d.ink:'#887b66','left',false,155);
       d.text(line,x+267,py,21,good?d.green:d.red,'left',true,w-281);
     });
-    if(story)d.text(story,x+20,y+h-67,20,d.green,'left',false,w-40);
+    if(story)d.paragraph(story,x+20,y+h-83,w-40,20,25,d.green);
     d.text(L.fixed[it.id]?'已缝在箱内':'点一下转向，拖动可装箱',x+w-20,y+h-27,20,'#826b53','right');
   }
   function create(d,images){
