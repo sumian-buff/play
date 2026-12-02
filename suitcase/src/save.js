@@ -28,7 +28,6 @@
     if(raw.v<3){
       s.meta=J.fresh(day);
       if(s.dailyRun)s.dailyRun.classicDaily=true;
-      if(s.trips>0)apply(s,{type:'legacy',km:Math.max(500,Math.min(1500,Math.ceil(s.bestScore/5))),score:s.bestScore,combo:s.highest,stations:s.farthest});
     }
     return s;
   }
