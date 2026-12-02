@@ -20,6 +20,19 @@
     ['wine','黄酒',one,'shelf',5], ['maple','天平红枫标本玻璃罩',one,'shelf',20]
   ];
   const items = Object.fromEntries(rows.map(([id,name,shape,surface,rank])=>[id,{id,name,shape,surface,rank}]));
+  items.seeds.story='初秋鲜剥，冻着留鲜。清汤不勾芡，临上桌撒几粒干桂花。';
+  items.maple.story='拾自天平山古枫林下的落叶，做成玻璃罩标本，把姑苏晚秋带回小屋。';
+  const redTeaHint='红汤酱香太霸道，怕串了碧螺春的清香。';
+  const crabHint='蟹钳太硬扎手，先用黄酒泡成醉蟹更好剥。';
+  const orders={
+    red:{label:'红汤面', boost:{pork:{multiplier:1.5},friedfish:{multiplier:1.5}},
+      hint:'焖肉、爆鱼贴面碗，基础分 ×1.5。茶杯要分开放。'},
+    white:{label:'白汤面', boost:{shrimp:{combo:1}},
+      hint:'虾仁贴面碗，连锁额外 +1。面碗可以挨着茶杯。'},
+    dry:{label:'拌面', boost:{roe:{combo:2}},
+      hint:'秃黄油拌面，用小碟上。时令蟹膏贴面碗，连锁额外 +2。'}
+  };
+  const orderIds=Object.keys(orders);
   const pairs = [
     ['ice','durian','冰镇榴莲冻',125,'guard'], ['milk','durian','榴莲芝士饮',120,'guard'],
     ['sock','clock','软袜消音罩',110,'guard'], ['console','clock','戴麦免打扰',115,'guard'],
@@ -33,13 +46,13 @@
     ['umbrella','pipa','伞下听曲',125], ['tea','pipa','临水听评弹',120], ['umbrella','tea','伞下茶席',105],
     ['noodles','pork','焖肉入面',120], ['noodles','friedfish','爆鱼入面',110],
     ['noodles','shrimp','虾仁入面',105], ['noodles','roe','蟹香拌面',135],
-    ['noodles','tea','清汤茶香',80], ['wine','crab','黄酒醉蟹',115,'guard'],
-    ['wine','tea','茶酒相会',80], ['crab','umbrella','伞边看蟹',90,'safeCrab']
+    ['noodles','tea','面后清茶',80], ['wine','crab','黄酒醉蟹',115,'guard'],
+    ['wine','tea','茶酒相会',80], ['crab','umbrella','雨打花窗，持螯赏秋',90,'safeCrab']
   ].map(([a,b,name,base,effect])=>({a,b,name,base,effect}));
   const hazards = [
     {from:'durian',to:['cat','soda','sock'],name:'霸道气味弹',points:-45},
     {from:'clock',to:['cat','milk'],name:'周末催命铃',points:-50},
-    {from:'crab',to:['*'],name:'蟹钳夹邻居',points:-45}
+    {from:'crab',to:['*'],name:'蟹钳扎手',points:-45}
   ];
   // 数字/字母是物件下标，# 是夹层，. 是可留白的格子。地图从上往下读。
   function box(id, name, types, layout, pins, hint, extra={}) {
@@ -72,15 +85,21 @@
     box('q3','转角手作奶茶店','milk durian ice soda apple cat fish',['110#','2334','5.6#','55##'],'15',
       '让冰块或奶茶贴着金枕榴莲，先化解气味，再把接力传出去。'),
     box('q4','阳台午睡太阳角','cat clock sock console milk ice fish soda apple',['01.##','00.##','23374','5687.'],'0174',
-      '袜子或掌机贴闹钟就能静音。点已装物件，再点「设为起点」。',{freeStart:true}),
+      '袜子或掌机贴闹钟就能静音。长按已装物件，再点「设为起点」。',{freeStart:true}),
     box('q5','周末城市野餐坪','ice cat fish soda apple sock durian console milk clock cat',['1.36.','1136a','277aa','45890'],'13694',
       '让胖橘接鱼、闹钟静音、榴莲冰镇，再试试换一个起点。',{freeStart:true}),
-    box('s1','平江路 · 秋日茶摊','tea cake seeds fan umbrella pipa',['0125','3345','#44#'],'35',
+    box('s1','平江路 · 临河茶社','tea cake seeds fan umbrella pipa',['0125','3345','#44#'],'35',
       '让茶杯挨着茶点，扇、伞和琵琶也能接力。头一道茶额外加一连。'),
-    box('s2','老字号 · 头汤面馆','noodles pork friedfish shrimp roe tea',['012#','0345','..##'],'0',
-      '红汤加分给焖肉和爆鱼，茶杯要分开。白汤配虾仁或秃黄油多一连。'),
+    box('s2','头汤面馆','noodles pork friedfish shrimp roe tea',['012#','0345','..##'],'0',
+      '汤面分红汤、白汤，拌面讲究浇头。秃黄油拌面，用小碟上。'),
     box('s3','拙政园 · 花窗','tea umbrella pipa crab wine fan',['0#22','3#11','455.'],'2',
-      '茶、伞、琵琶能隔花窗接力。先让黄酒贴着大闸蟹，它就不夹邻居。',{windows:[[1,0],[1,1]]})
+      '茶、伞、琵琶能隔花窗接力。黄酒贴大闸蟹，醉蟹更好剥。',{windows:[[1,0],[1,1]]})
   ];
-  return {items,pairs,hazards,levels,byId:Object.fromEntries(levels.map(l=>[l.id,l]))};
+  const byId=Object.fromEntries(levels.map(l=>[l.id,l])),noodleLevel=byId.s2;
+  const orderLevels=Object.fromEntries(orderIds.map(id=>[id,{...noodleLevel,hint:orders[id].hint,
+    pieces:id==='dry'?noodleLevel.pieces.map(it=>it.type==='noodles'?{...it,art:'noodles-dry'}:it)
+      :noodleLevel.pieces.filter(it=>it.type!=='roe')
+  }]));
+  function levelFor(id,soup){return id==='s2'&&orderIds.includes(soup)?orderLevels[soup]:byId[id];}
+  return {items,pairs,hazards,levels,byId,levelFor,orders,orderIds,redTeaHint,crabHint};
 });

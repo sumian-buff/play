@@ -29,7 +29,7 @@
       if(other.id===id||!placed[other.id])continue;
       const space=cellsOf(other,placed[other.id]);
       if(space.some(([x,y])=>cells.some(([a,b])=>a===x&&b===y)))return false;
-      if(soup==='red'&&[it.type,other.type].sort().join('/')==='noodles/tea'&&contact(cells,space))return false;
+      if(soup==='red'&&key(it.type,other.type)==='noodles/tea'&&contact(cells,space))return false;
     }
     return true;
   }
@@ -82,6 +82,7 @@
           if(a===b||b.eaten||blocked.has(b.id))continue;
           const id=key(a.id,b.id), rule=pairs.get(key(a.type,b.type));
           if(!rule||used.has(id)||scheduled.has(id))continue;
+          if(rule.b==='roe'&&soup!=='dry')continue;
           if(rule.effect==='safeCrab'&&!safe.has(a.type==='crab'?a.id:b.id))continue;
           const how=link(L,a,b);
           if(how){frontier.push({a,b,rule,id,how});scheduled.add(id);}
@@ -97,8 +98,9 @@
         const special=L.city==='qingwan'?'ice':'tea';
         combo++;
         if(firstBonus&&types.includes(special)){combo++;firstBonus=false;}
-        if(soup==='red'&&types.includes('noodles')&&types.some(t=>['pork','friedfish'].includes(t)))base*=1.5;
-        if(soup==='white'&&types.includes('noodles')&&types.some(t=>['shrimp','roe'].includes(t)))combo++;
+        const boost=rule.a==='noodles'?C.orders[soup]?.boost[rule.b]:null;
+        if(boost?.multiplier)base*=boost.multiplier;
+        if(boost?.combo)combo+=boost.combo;
         const e=event(a,b,rule.name,Math.round(base*combo),combo,how);
         if(rule.effect==='grow'){
           const cat=a.type==='cat'?a:b,fish=cat===a?b:a;

@@ -17,8 +17,12 @@
     }
     if(newOpen)s.stats.opens++;
     s.seen=now;
-    // Closing saved the entire layout before its first animation frame.
+    // Keep the score and contents of a closed box. Update the tray of an unfinished order.
     if(s.scene==='show')settle(s);
+    else if(s.box&&!s.box.result&&s.box.id==='s2'){
+      const ids=new Set(C.levelFor(s.box.id,s.box.soup).pieces.map(it=>it.id));
+      for(const id of Object.keys(s.box.placed))if(!ids.has(id))delete s.box.placed[id];
+    }
   }
   function tick(s,ms,now,ready=true){
     s.seen=now;s.stats.playMs+=ms;
@@ -47,16 +51,16 @@
     s.scene='city';s.box=null;s.receipt=null;return true;
   }
   function openBox(s,id,soup){
-    const L=C.byId[id];
-    if(!canPlay(s,L)||s.box||s.trip?.remaining===0)return false;
-    if(id==='s2'&&!['red','white'].includes(soup)){s.scene='order';return true;}
+    if(!canPlay(s,C.byId[id])||s.box||s.trip?.remaining===0)return false;
+    if(id==='s2'&&!C.orderIds.includes(soup)){s.scene='order';return true;}
+    const order=id==='s2'?soup:null,L=C.levelFor(id,order);
     if(id==='q1'&&s.stats.firstBoxAt==null)s.stats.firstBoxAt=s.stats.playMs;
-    s.box={serial:++s.serial,id,soup:soup||null,start:L.starter,placed:{...L.fixed,...L.initial},result:null};
+    s.box={serial:++s.serial,id,soup:order,start:L.starter,placed:{...L.fixed,...L.initial},result:null};
     s.scene='pack';return true;
   }
   function close(s){
     if(s.scene!=='pack'||!s.box)return false;
-    const b=s.box,L=C.byId[b.id];
+    const b=s.box,L=C.levelFor(b.id,b.soup);
     if(!R.complete(L,b.placed,b.soup))return false;
     const result=R.evaluate(L,b.placed,b),key=b.soup?b.id+'-'+b.soup:b.id;
     b.result={...result,stars:stars.rows[key].targets.filter(n=>result.score>=n).length};
@@ -68,7 +72,8 @@
     const history=s.best[b.id]||{score:0,stars:0};
     s.best[b.id]={score:Math.max(history.score,r.score),stars:Math.max(history.stars,r.stars)};
     const sell=[];
-    for(const {type} of L.pieces){
+    for(const {id,type} of L.pieces){
+      if(!b.placed[id])continue;
       const known=(s.collection[type]||0)+(trip?.loot[type]||0)+(items[type]||0);
       if(trip&&known&&trip.sell.length+sell.length<E.saleCap)sell.push(type);
       items[type]=(items[type]||0)+1;

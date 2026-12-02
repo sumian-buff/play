@@ -56,12 +56,25 @@
       button(su?'homeTrip':'home',su?'免费回家':'回到小屋',45,1196,660,85,'paper');return;
     }
     if(scene==='order'){
-      title('苏州  /  老字号 · 头汤面馆','今天吃哪碗？','汤底会改变这一箱的摆法和连锁。');
-      sprite('noodles',235,285,280,220);
-      button('soup','红汤　·　酱香',51,568,648,98,'red','red');
-      paragraph('焖肉、爆鱼贴面碗，基础分 ×1.5。面碗和茶杯要分开放。',63,718,625);
-      button('soup','白汤　·　清鲜',51,842,648,98,'green','white');
-      paragraph('虾仁、秃黄油各自连上面碗，连锁各多 +1。茶杯可以贴面碗。',63,991,625);
+      const order=C.orders[ui.order];
+      title('苏州  /  头汤面馆','今天吃哪碗？','汤面选汤底，拌面不带汤，讲究浇头。');
+      function choice(id,y,art){
+        const selected=ui.order===id,option=C.orders[id];
+        box(51,y,648,120,selected?'#f2e2b9':'#fff8e8',16,selected?green:'#c7b18f');
+        sprite(art,64,y+14,93,91);
+        text(option.label,177,y+31,32,selected?green:ink,'left',true);
+        if(selected)text('✓',668,y+32,30,green,'center',true);
+        paragraph(option.hint,177,y+68,485,24,30);
+        d.hit('selectOrder',51,y,648,120,id);
+      }
+      text('汤面 · 选汤底',51,315,27,green,'left',true);
+      choice('red',349,'pork');choice('white',486,'shrimp');
+      text('拌面 · 选浇头',51,658,27,green,'left',true);
+      choice('dry',692,'roe');
+      box(51,840,648,167,'#f8eed8',16,'#d3bc96');
+      sprite(ui.order==='dry'?'noodles-dry':'noodles',70,853,162,142);
+      paragraph({red:C.redTeaHint,white:'白汤清鲜，配手剥河虾仁。',dry:'时令蟹黄蟹膏，金贵得很。面碗可以挨着茶杯。'}[ui.order],255,898,398,26,39,green);
+      button('confirmOrder','下单 · '+order.label,51,1060,648,89,'green');
       back('回到苏州');return;
     }
     if(scene==='night'||scene==='pause'){
@@ -79,17 +92,20 @@
     }
     if(scene==='result'){
       const b=s.box,r=b.result,g=b.reward,lines=Object.entries(g.items).map(([id,n])=>name(id)+(n>1?'×'+n:''));
-      title('旅行手账  /  装箱结算',C.byId[b.id].name);
-      text('★'.repeat(r.stars)+'☆'.repeat(3-r.stars),375,300,67,'#b87a30','center');
-      text(r.score+' 分',375,398,70,ink,'center',true);
-      text('最高 '+r.combo+' 连　·　'+(r.stars?'这一站已盖章':'再摆一次试试'),375,474,26,green,'center');
-      box(45,542,660,460,'#fff8e8',18,'#cbbb9f');
-      text(s.trip?'装进返程箱':'带回小屋',72,596,32,ink,'left',true);
-      const end=paragraph(lines.join('、'),73,659,604,26,39);
-      text('可展示 '+lines.length+' 款　·　可卖重复件 '+g.sell.length+' 件',73,end+25,26,red);
-      if(s.trip)text('本趟已留 '+s.trip.sell.length+' / '+E.saleCap+' 件可卖，回家结钱。',73,end+79,24);
-      if(g.graduation)text('晴湾毕业礼　+¥'+g.graduation,73,end+85,32,green,'left',true);
-      if(g.maple){sprite('maple',548,819,103,142);text('秋季限定入箱了',73,927,30,red,'left',true);}
+      title('旅行手账  /  装箱结算',C.byId[b.id].name,C.orders[b.soup]?.label);
+      text('★'.repeat(r.stars)+'☆'.repeat(3-r.stars),76,300,51,'#b87a30');
+      text(r.score+' 分',669,300,55,ink,'right',true);
+      text('最高 '+r.combo+' 连　·　'+(r.stars?'这一站已盖章':'再摆一次试试'),375,350,24,green,'center');
+      box(45,812,660,264,'#fff8e8',18,'#cbbb9f');
+      text(s.trip?'装进返程箱':'带回小屋',72,843,27,ink,'left',true);
+      const end=paragraph(lines.join('、'),73,881,604,22,28);
+      text('可展示 '+lines.length+' 款　·　可卖重复件 '+g.sell.length+' 件',73,end+3,23,red);
+      if(s.trip)text('本趟已留 '+s.trip.sell.length+' / '+E.saleCap+' 件可卖，回家结钱。',73,end+34,20);
+      if(g.graduation)text('晴湾毕业礼　+¥'+g.graduation,73,end+42,27,green,'left',true);
+      if(g.maple){
+        sprite('maple',582,974,77,88);text('秋季限定入箱了',73,998,24,red,'left',true);
+        paragraph(C.items.maple.story,73,1032,491,20,24);
+      }
       button('dismiss',s.trip?.remaining===0?'收箱，看看今晚':'收好这一箱',47,1093,656,93);return;
     }
     if(scene==='home'){
@@ -127,7 +143,10 @@
       }
       text('展出　·　第一位是 C 位',47,328,25,green);tiles(display,376,5);
       text('柜子　·　'+stash.length+' 款',47,553,25,green);tiles(stash,595,5);
-      if(sel)text(name(sel)+'　收藏 '+s.collection[sel]+' 件',49,978,24);
+      if(sel){
+        text(name(sel)+'　收藏 '+s.collection[sel]+' 件',49,978,24);
+        if(C.items[sel].story)text(C.items[sel].story,49,1008,20,green,'left',false,652);
+      }
       button('fav','♥　最爱',46,1035,278,75,sel?'paper':'off');
       button('tidy','帮我摆好看',344,1035,358,75);back();return;
     }

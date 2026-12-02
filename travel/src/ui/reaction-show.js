@@ -19,13 +19,36 @@
     'umbrella/tea':['umbrella','canopy',38,10,.19,.17,'叶'],
     'noodles/pork':['pork','topping',46,6,-.15,.26,'卤'], 'noodles/friedfish':['friedfish','topping',42,15,.40,.17,'酥'],
     'noodles/shrimp':['shrimp','topping',41,20,-.36,.14,'鲜'], 'noodles/roe':['roe','topping',34,9,.18,.22,'黄'],
-    'noodles/tea':['tea','pour',27,12,.13,.08,'清'], 'wine/crab':['wine','drunk',43,6,.49,.16,'醉'],
-    'wine/tea':['wine','pour',35,18,-.24,.13,'酌'], 'crab/umbrella':['crab','claw',32,19,.24,.11,'蟹'],
+    'noodles/tea':['tea','petal',27,12,.13,.08,'清'], 'wine/crab':['wine','drunk',43,6,.49,.16,'醉'],
+    'wine/tea':['wine','pour',35,18,-.24,.13,'酌'], 'crab/umbrella':['umbrella','canopy',32,19,.24,.11,'雨'],
     '霸道气味弹':['durian','smell',23,4,-.24,.15,'晕'], '周末催命铃':['clock','ring',24,40,.35,.22,'铃'],
-    '蟹钳夹邻居':['crab','claw',43,32,-.32,.26,'夹']
+    '蟹钳扎手':['crab','claw',43,32,-.32,.26,'疼']
+  };
+  // The target here is the sticker that changes, regardless of the wave's direction.
+  const appearances={
+    'ice/durian':['durian','frozenDurian','冰镇榴莲'], 'milk/durian':['milk','durianMilk','榴莲奶茶'],
+    'sock/clock':['clock','sockClock','钻进软袜的闹钟'], 'console/clock':['clock','headphones','戴上耳机的闹钟'],
+    'cat/fish':['cat','fullCat','吃饱的大圆橘'], 'ice/soda':['soda','frostSoda','挂霜的冰镇汽水'],
+    'ice/milk':['milk','iceMilk','雪顶芝士冰沙'], 'ice/apple':['apple','frozenApple','冰霜苹果切片'],
+    'milk/apple':['milk','appleMilk','果香奶茶'], 'soda/apple':['soda','appleSoda','苹果气泡饮'],
+    'wine/crab':['crab','drunkCrab','脸红晃悠的醉蟹'],
+    'noodles/pork':['noodles','pork','盖焖肉的面'], 'noodles/friedfish':['noodles','friedfish','盖爆鱼的面'],
+    'noodles/shrimp':['noodles','shrimp','盖虾仁的面'], 'noodles/roe':['noodles','roe','拌好的秃黄油面']
   };
   const names=new Map(C.pairs.map(r=>[r.name,r.a+'/'+r.b]));
   function style(e){return actions[names.get(e.name)||e.name];}
+  function appearance(e,pieces){
+    if(!e)return null;
+    if(e.points<0){
+      return e.name==='霸道气味弹'&&pieces.some(it=>it.id===e.to&&it.type==='sock')
+        ?{id:e.to,look:'sockDurian',label:'榴莲卡进袜口，臭味封不住'}
+        :{id:e.to,look:'upset'};
+    }
+    const change=appearances[names.get(e.name)];
+    if(!change)return null;
+    const [type,look,label]=change,it=pieces.find(it=>it.type===type&&(it.id===e.from||it.id===e.to));
+    return it?{id:it.id,look,label}:null;
+  }
   const clamp=n=>Math.min(1,Math.max(0,n));
   // Adapted from the suitcase timeline: contact, reply, score cue, lingering float, roll and stamp.
   function create(result,start){
@@ -79,6 +102,10 @@
       advance(s,s.rushAt-s.time,sound);
     }else advance(s,s.duration-s.time,sound);
   }
+  function still(result){
+    const beats=[...result.guards,...result.penalties,...result.events].map(e=>({e}));
+    return {beats,index:-1,still:true};
+  }
   // Wind-up, approach and recoil follow the original performer's two-body motion.
   function movement(e,performer,k,aim,initiates){
     if(!initiates&&k<=.35)return {x:0,y:0,angle:0,sx:1,sy:1};
@@ -112,5 +139,5 @@
     }
     return m;
   }
-  return {create,advance,forward,style,movement};
+  return {create,advance,forward,still,style,appearance,movement};
 });

@@ -1,19 +1,21 @@
 (function(root,make){
-  if(typeof module==='object')module.exports=make(require('../../data/cities'),require('../engine/rules'),require('../../data/stars'),require('../ui/packing-input'),require('../ui/case-art'));
-  else root.TravelPacking=make(root.TravelData,root.TravelRules,root.TravelStars,root.TravelGesture,root.TravelCaseArt);
-})(this,function(C,R,S,P,CaseArt){
+  if(typeof module==='object')module.exports=make(require('../../data/cities'),require('../engine/rules'),require('../../data/stars'),require('../ui/packing-input'),require('../ui/case-art'),require('../ui/reaction-show'));
+  else root.TravelPacking=make(root.TravelData,root.TravelRules,root.TravelStars,root.TravelGesture,root.TravelCaseArt,root.TravelShow);
+})(this,function(C,R,S,P,CaseArt,Show){
   'use strict';
   function consequence(L,b,e,kind){
-    if(kind==='guard')return '先护住邻居，红叉消失';
-    if(kind==='block')return '邻居被打断，接力停在红叉处';
+    const result=Show.appearance(e,L.pieces)?.label;
+    if(kind==='guard')return result+' · 邻居接力照常';
+    if(kind==='block')return result?result+' · 扣分断链':e.name==='蟹钳扎手'?C.crabHint:'嫌弃冒泡，邻居的接力中断';
     if(e.growth)return '胖橘吃下鱼干，占住鱼干那格，再碰新邻居';
     if(e.window)return '茶、伞、琵琶隔着花窗也能接力';
     const from=L.pieces.find(it=>it.id===e.from).type,to=L.pieces.find(it=>it.id===e.to).type;
-    if([from,to].includes('noodles')){
-      if(b.soup==='red'&&[from,to].some(t=>['pork','friedfish'].includes(t)))return '红汤配荤浇头，基础分 ×1.5';
-      if(b.soup==='white'&&[from,to].some(t=>['shrimp','roe'].includes(t)))return '白汤配河鲜，连爆额外 +1';
-    }
-    return C.items[from].name+'　→　'+C.items[to].name;
+    if(e.name==='雨打花窗，持螯赏秋')return '收伞坐在花窗边，听雨声，剥一只醉蟹';
+    const topping=from==='noodles'?to:to==='noodles'?from:null;
+    const boost=C.orders[b.soup]?.boost[topping];
+    if(boost?.multiplier)return result+' · 基础分 ×'+boost.multiplier;
+    if(boost?.combo)return result+' · 连锁额外 +'+boost.combo;
+    return result||C.items[from].name+'　→　'+C.items[to].name;
   }
   function charge(d,r,targets,now,pulseAt){
     const {text,line,box,green,gold}=d;
@@ -33,7 +35,8 @@
   }
   function observation(d,L,b,ui){
     const {it,x:tapX,y:tapY}=ui.observe,rows=P.relations(L,b,it);
-    const w=588,h=71+rows.length*43+52,x=Math.max(25,Math.min(725-w,tapX-w/2));
+    const story=C.items[it.type].story;
+    const w=588,h=71+rows.length*43+52+(story?37:0),x=Math.max(25,Math.min(725-w,tapX-w/2));
     const y=Math.max(241,Math.min(905-h,tapY-18-h));
     d.box(x,y+4,w,h,'#b99b75',19);d.box(x,y,w,h,'#fff9e9',19,'#ac8c63');d.hit('bubble',x,y,w,h);
     d.text('观察 · '+C.items[it.type].name,x+20,y+32,30,d.ink,'left',true);
@@ -42,20 +45,21 @@
       const py=y+72+i*43;
       d.box(x+12,py-18,w-24,38,i%2?'#f7edd9':'#f4e6cd',8);
       d.text(good?'＋':'−',x+31,py,25,good?d.green:d.red,'center',true);
-      if(partner!=='*')d.sprite(partner,x+50,py-18,39,37);
+      if(partner!=='*')d.sprite(L.pieces.find(piece=>piece.type===partner)?.art||partner,x+50,py-18,39,37);
       d.text(partner==='*'?'除黄酒外的邻居':C.items[partner].name+(here?'':' · 他站'),x+96,py,22,here?d.ink:'#887b66','left',false,155);
       d.text(line,x+267,py,21,good?d.green:d.red,'left',true,w-281);
     });
-    if(!L.fixed[it.id])d.button('rotate','↻ 旋转',x+20,y+h-47,141,37,'paper');
-    d.text(L.fixed[it.id]?'已缝在箱内':'拖动物件可继续装箱',x+w-20,y+h-27,20,'#826b53','right');
+    if(story)d.text(story,x+20,y+h-67,20,d.green,'left',false,w-40);
+    d.text(L.fixed[it.id]?'已缝在箱内':'点一下转向，拖动可装箱',x+w-20,y+h-27,20,'#826b53','right');
   }
   function create(d,images){
     const art=CaseArt.create(d,images);
+    function drawResult(b,show,now){art.resultBox(C.levelFor(b.id,b.soup),b,show,now);}
     function draw(s,ui,now){
-      const b=s.box,L=C.byId[b.id],g=P.grid(L),su=!!s.trip,show=ui.show,drag=ui.drag;
+      const b=s.box,L=C.levelFor(b.id,b.soup),g=P.grid(L),su=!!s.trip,show=ui.show,drag=ui.drag;
       const r=drag?.preview||ui.prediction,targets=S.rows[b.soup?b.id+'-'+b.soup:b.id].targets;
       if(su){d.box(8,13,734,1305,'#f6e3c9',21);for(let i=0;i<6;i++)d.leaf(28+(i*139+Math.sin(now/1600+i)*18)%700,66+((now/70+i*159)%1170),.67,now/2300+i);}
-      d.text((su?'苏州 · 秋日红枫':'晴湾市 · 本城漫游')+(b.soup?'　/　'+(b.soup==='red'?'红汤':'白汤'):''),50,49,24,d.green,'left',true);
+      d.text((su?'苏州 · 秋日红枫':'晴湾市 · 本城漫游')+(b.soup?'　/　'+C.orders[b.soup].label:''),50,49,24,d.green,'left',true);
       d.text(L.name,48,99,37,d.ink,'left',true,468);
       if(!show)d.button('pause','歇一会',566,26,138,49,'paper');
       d.text(su?'今日余下 '+Math.ceil(s.trip.remaining/60000)+' 分钟':Object.keys(b.placed).length+' / '+L.pieces.length+' 件',695,102,23,'#80684e','right');
@@ -80,25 +84,26 @@
         const {x,y,w}=P.trayPoint(L,it.id),placed=b.placed[it.id],angle=placed?.r??ui.turns[it.id]??0;
         if(drag?.it!==it){
           const tilt=(parseInt(it.id,16)%2?1:-1)*.065;
-          art.sticker(it.type,x,y-8,w*.88,74,angle*Math.PI/2+tilt,1,placed ? .52 : 1);
+          art.sticker(it.art||it.type,x,y-8,w*.88,74,angle*Math.PI/2+tilt,1,placed ? .52 : 1);
         }
         d.text(C.items[it.type].name,x,1005,18,placed?'#8f826e':d.ink,'center',ui.selected===it.id,w-3);
         d.hit('tray',x-w/2,924,w,96,it.id);
       }
-      d.button('rotate','↻ 旋转',46,1043,197,62,selected&&!L.fixed[selected.id]?'paper':'off');
+      d.button('inspect','？ 看邻居',46,1043,197,62,selected?'paper':'off');
       d.button('remove','拿出来',264,1043,197,62,selected&&b.placed[selected.id]&&!L.fixed[selected.id]?'paper':'off');
       d.button('starter','ϟ 设为起点',482,1043,220,62,L.freeStart&&b.placed[ui.selected]?'paper':'off');
       let words=guide?.line||(L.id==='q1'?'点亮的才会接着传。合盖看看汽水怎样碰到鱼干。':L.hint);
       if(drag){
-        if(drag.conflict)words='红汤串味 · 面碗不能贴着茶杯';
+        if(drag.conflict)words=C.redTeaHint;
         else if(!drag.ok)words=drag.candidate?'这里装不下，试试挪动或旋转':'把行李拖进箱子，看看能接上谁。';
         else{
           const touches=e=>e.from===drag.it.id||e.to===drag.it.id;
           const bad=r.penalties.find(touches),good=r.events.find(touches),guard=r.guards.find(touches);
-          words=bad?'红叉断链 · '+bad.name+' '+bad.points+' 分':guard?'先防护 · '+guard.name:good?'接通 · '+good.name+'　+'+good.points+' 分':'放在这里，尚未接通起点。';
+          words=bad?'接力中断 · '+bad.name+' '+bad.points+' 分':guard?'先防护 · '+guard.name:good?'接通 · '+good.name+'　+'+good.points+' 分':'放在这里，尚未接通起点。';
         }
       }
-      d.text(words,375,1136,24,drag?.preview?.penalties.length?d.red:d.green,'center',true,660);
+      d.text(L.freeStart?'轻点转向 · 长按选好物件，再点「设为起点」':'轻点转向 · 长按或点「？」看邻居',375,1118,18,'#80684e','center');
+      d.text(words,375,1143,24,drag?.conflict||drag?.preview?.penalties.length?d.red:d.green,'center',true,660);
       const ready=R.complete(L,b.placed,b.soup);
       d.button('close',ready?'合盖连爆':'合盖 · 还差 '+(L.pieces.length-Object.keys(b.placed).length)+' 件',47,1167,656,81,ready?'green':'off');
       if(!drag&&!ui.observe&&guide){
@@ -108,7 +113,7 @@
       }
       if(ui.observe)observation(d,L,b,ui);
     }
-    return {draw};
+    return {draw,drawResult};
   }
   return {create,grid:P.grid,tray:P.tray};
 });

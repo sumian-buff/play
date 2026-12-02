@@ -49,6 +49,14 @@
       ]
     },
     "s2-red": {
+      "max": 1475,
+      "targets": [
+        370,
+        810,
+        1255
+      ]
+    },
+    "s2-white": {
       "max": 1535,
       "targets": [
         385,
@@ -56,12 +64,12 @@
         1305
       ]
     },
-    "s2-white": {
-      "max": 1760,
+    "s2-dry": {
+      "max": 1940,
       "targets": [
-        440,
-        970,
-        1495
+        485,
+        1065,
+        1650
       ]
     },
     "s3": {
@@ -73,7 +81,7 @@
       ]
     }
   },
-  "maple": 6874
+  "maple": 7137
 };
   if(typeof module==='object')module.exports=data;else root.TravelStars=data;
 })(this);

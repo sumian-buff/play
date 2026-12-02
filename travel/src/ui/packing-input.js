@@ -50,7 +50,7 @@
     d.preview=d.ok?forecast(L,b,{...d.rest,[d.it.id]:p}):d.base;
     d.conflict=null;
     if(!d.ok&&p&&b.soup==='red'&&R.valid(L,d.rest,d.it.id,p)){
-      const other=L.pieces.find(it=>d.rest[it.id]&&['tea','noodles'].includes(it.type)&&it.type!==d.it.type);
+      const other=L.pieces.find(it=>d.rest[it.id]&&it.type===(d.it.type==='tea'?'noodles':'tea'));
       const cells=other&&R.contact(R.cellsOf(d.it,p),R.cellsOf(other,d.rest[other.id]));
       if(cells)d.conflict={cells,points:-1};
     }
@@ -66,7 +66,7 @@
     q1:[['ice',2,0,'把冰块拖到虚线框，挨着汽水就能传。']],
     q2:[['ice',0,0,'先点亮汽水，没亮的邻居不会接着传。'],['fish',1,2,'把鱼干接到汽水下面，让接力传到这里。'],
       ['cat',2,1,'把胖橘拖到鱼干旁，它会吃掉鱼干、占住那一格。'],['sock',0,2,'袜子贴鱼干，胖橘变大以后才能碰到袜子。']],
-    q3:[['soda',2,0,'把汽水放到榴莲旁，看红叉在哪里断链。'],['milk',0,1,'奶茶或冰块贴榴莲，红叉就会消失。']],
+    q3:[['soda',2,0,'把汽水放到榴莲旁，看看哪里冒冷气泡。'],['milk',0,1,'奶茶或冰块贴榴莲，冷气泡就会散开。']],
     q4:[['sock',2,0,'闹钟会吵醒胖橘。用毛绒袜或掌机挨着它消音。']]
   };
   function guide(L,b){
@@ -83,15 +83,15 @@
       if(rule.a!==it.type&&rule.b!==it.type)continue;
       const partner=it.type===rule.a?rule.b:rule.a;
       if(!cityTypes.has(partner))continue;
-      const noodle=[rule.a,rule.b].includes('noodles');
-      if(noodle&&b.soup==='red'&&[rule.a,rule.b].includes('tea')){
-        rows.push({partner,good:false,line:'红汤面碗与茶杯不能相邻'});continue;
+      if(rule.b==='roe'&&L.id==='s2'&&b.soup!=='dry')continue;
+      if(rule.a==='noodles'&&rule.b==='tea'&&b.soup==='red'){
+        rows.push({partner,good:false,line:'红汤酱香太霸道，茶杯放远些'});continue;
       }
-      let note=rule.effect==='guard'?' · 先防护':rule.effect==='safeCrab'?' · 要先醉蟹':'';
-      if(noodle&&rule.b==='tea')note=' · 白汤';
+      let note=rule.effect==='guard'?' · 先防护':rule.effect==='safeCrab'?' · 先用黄酒':'';
       if(L.windows&&[rule.a,rule.b].every(t=>['tea','pipa','umbrella'].includes(t)))note=' · 可穿窗';
-      if(noodle&&b.soup==='white'&&['shrimp','roe'].includes(rule.b))note=' · 连爆 +1';
-      if(noodle&&b.soup==='red'&&['pork','friedfish'].includes(rule.b))note=' · 基础分 ×1.5';
+      const boost=rule.a==='noodles'?C.orders[b.soup]?.boost[rule.b]:null;
+      if(boost?.combo)note=' · 连锁 +'+boost.combo;
+      if(boost?.multiplier)note=' · 基础分 ×'+boost.multiplier;
       rows.push({partner,good:true,line:rule.name+note});
     }
     for(const h of C.hazards){
