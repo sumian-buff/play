@@ -1,0 +1,153 @@
+(function(root,make){
+  if(typeof module==='object')module.exports=make(require('../../data/cities'),require('../../data/economy'),require('../../data/stars'),require('../progress/game'),require('../progress/room'));
+  else root.TravelScenes=make(root.TravelData,root.TravelMoney,root.TravelStars,root.TravelGame,root.TravelRoom);
+})(this,function(C,E,S,G,Room){
+  const name=id=>C.items[id].name;
+  function draw(d,s,ui,now){
+    const {box,text,line,button,sprite,title,paragraph,landscape,leaf,green,red,ink}=d;
+    const back=(label='返回小屋')=>button('back',label,45,1200,660,78,'paper');
+    const wallet=()=>text('钱包  ¥'+s.wallet,704,54,23,ink,'right',true);
+    const scene=s.scene;
+    if(scene==='story'){
+      title('晴湾市  /  橘子巷 7 号','（暂名）旅行箱');
+      box(46,251,658,593,'#d7c7ab',22);box(39,240,666,596,'#fffbec',20,'#c9b99f');
+      landscape(62,266,620,325);sprite('cat',425,475,185,154);
+      text('晴湾的傍晚',76,653,42,ink,'left',true);
+      paragraph('在晴湾市好好上班，墙角那只箱子一直在等我。今天，先从楼下的零食铺出发吧。',76,723,585,29,43);
+      button('start','拎起箱子',64,995,622,96);
+      button('start','跳过故事',223,1127,304,71,'paper');return;
+    }
+    if(scene==='map'){
+      title('旅行手册  /  目的地','从晴湾出发','点一座城，看看这一趟能装些什么。');wallet();
+      box(47,294,656,242,'#e2ddbd',14,'#c3b392');
+      for(let i=0;i<6;i++)line(76+i*111,306,116+i*106,520,'#d2cbab',2);
+      for(let i=0;i<3;i++)line(58,340+i*70,689,326+i*70,'#d2cbab',2);
+      line(76,489,300,456,'#9dbbb2',15);line(300,456,505,504,'#9dbbb2',15);line(505,504,680,464,'#9dbbb2',15);
+      line(137,433,372,361,green,4);line(372,361,592,416,'#a99e8c',4);
+      for(const [x,y,label,color] of [[137,433,'晴湾',green],[372,361,'苏州',red],[592,416,'杭州','#948c7f']]){
+        d.circle(x,y,12,'#fff9e6');d.circle(x,y,7,color);text(label,x,y-27,23,color,'center',true);
+      }
+      button('qingwan','晴湾市　·　免费逛',47,594,656,110,'green');
+      button('ticket','苏州　·　秋日红枫　¥'+E.ticket,47,751,656,110,s.graduated===null?'off':'red');
+      if(s.graduated===null)text('晴湾五关毕业后开放',375,902,24,red,'center');
+      button('locked','杭州　·　即将开放',47,961,656,95,'off');back();return;
+    }
+    if(scene==='ticket'){
+      title('晴湾客运站  /  往返票','苏州，秋日红枫');wallet();
+      landscape(50,278,650,280,true);box(50,583,650,380,'#fff9e7',20,'#bea383');
+      text('晴湾　 →　 苏州',88,655,44,ink,'left',true);line(87,709,659,709,'#c9b692',2);
+      text('一张往返票',89,774,30);text('¥'+E.ticket,655,767,54,red,'right',true);
+      paragraph('含城内第一天。装箱时计时，到点能把手里这箱玩完。出门停薪，回家免费。',87,849,575,26,40);
+      button('buy','买票出发',50,1022,650,91,s.wallet>=E.ticket?'red':'off');back('返回地图');return;
+    }
+    if(scene==='city'){
+      const su=!!s.trip,levels=C.levels.filter(l=>l.city===(su?'suzhou':'qingwan'));
+      title(su?'姑苏手札  /  秋日红枫':'本城漫游  /  晴湾市',su?'苏州三站':'晴湾的周末',
+        su?'第 '+s.trip.day+' 天　·　可随时免费回家':'按顺序走完五站，领 ¥'+E.graduation+' 毕业旅费。');wallet();
+      levels.forEach((l,i)=>{
+        const y=310+i*145,open=G.canPlay(s,l),n=s.best[l.id]?.stars||0;
+        box(44,y,662,119,open?'#fffaeb':'#e8e2d4',15,'#c9b99d');
+        sprite(l.pieces[su?0:Math.min(2,i)].type,65,y+13,88,88);
+        text(l.name,175,y+41,30,open?ink:'#827a70','left',true,490);
+        text(open?(n?'★'.repeat(n)+'　可重玩':'打开箱子　→'):'过上一站后开放',175,y+84,23,open?green:'#8a8071');
+        if(open)d.hit('level',44,y,662,119,l.id);
+      });
+      if(su)text('本趟三站最高分合计　'+Object.values(s.trip.best).reduce((a,n)=>a+n,0)+' / '+S.maple,375,870,26,red,'center');
+      button(su?'homeTrip':'home',su?'免费回家':'回到小屋',45,1196,660,85,'paper');return;
+    }
+    if(scene==='order'){
+      title('苏州  /  老字号 · 头汤面馆','今天吃哪碗？','汤底会改变这一箱的摆法和连锁。');
+      sprite('noodles',235,285,280,220);
+      button('soup','红汤　·　酱香',51,568,648,98,'red','red');
+      paragraph('焖肉、爆鱼贴面碗，基础分 ×1.5。面碗和茶杯要分开放。',63,718,625);
+      button('soup','白汤　·　清鲜',51,842,648,98,'green','white');
+      paragraph('虾仁、秃黄油各自连上面碗，连锁各多 +1。茶杯可以贴面碗。',63,991,625);
+      back('回到苏州');return;
+    }
+    if(scene==='night'||scene==='pause'){
+      const night=scene==='night';
+      title(s.trip?'苏州  /  城内小憩':'晴湾  /  休息片刻',night?'今天收箱了':'歇一会儿',night?'这一箱已经结好。想再住一天，还是带着收获回家？':'装箱计时已暂停。');wallet();
+      landscape(47,285,656,254,!!s.trip);
+      if(night){
+        button('stay','再住一天　¥'+E.lodging,50,604,650,86,s.wallet<E.lodging?'off':'red');
+        if(s.wallet<E.lodging)text('旅费不足，可以免费回家。',375,737,24,red,'center');
+      }else button('resume','继续这一箱',50,604,650,86);
+      if(s.trip)button('ad','试玩广告　·　再逛 '+E.adMs/60000+' 分钟',50,796,650,87,s.trip.ads>=E.adsPerDay?'off':'paper');
+      if(!night)button('abandon','收起这一箱，返回选关',50,930,650,77,'paper');
+      if(s.trip)button('homeTrip','免费回家',50,1068,650,87,night?'green':'paper');
+      return;
+    }
+    if(scene==='result'){
+      const b=s.box,r=b.result,g=b.reward,lines=Object.entries(g.items).map(([id,n])=>name(id)+(n>1?'×'+n:''));
+      title('旅行手账  /  装箱结算',C.byId[b.id].name);
+      text('★'.repeat(r.stars)+'☆'.repeat(3-r.stars),375,300,67,'#b87a30','center');
+      text(r.score+' 分',375,398,70,ink,'center',true);
+      text('最高 '+r.combo+' 连　·　'+(r.stars?'这一站已盖章':'再摆一次试试'),375,474,26,green,'center');
+      box(45,542,660,460,'#fff8e8',18,'#cbbb9f');
+      text(s.trip?'装进返程箱':'带回小屋',72,596,32,ink,'left',true);
+      const end=paragraph(lines.join('、'),73,659,604,26,39);
+      text('可展示 '+lines.length+' 款　·　可卖重复件 '+g.sell.length+' 件',73,end+25,26,red);
+      if(s.trip)text('本趟已留 '+s.trip.sell.length+' / '+E.saleCap+' 件可卖，回家结钱。',73,end+79,24);
+      if(g.graduation)text('晴湾毕业礼　+¥'+g.graduation,73,end+85,32,green,'left',true);
+      if(g.maple){sprite('maple',548,819,103,142);text('秋季限定入箱了',73,927,30,red,'left',true);}
+      button('dismiss',s.trip?.remaining===0?'收箱，看看今晚':'收好这一箱',47,1093,656,93);return;
+    }
+    if(scene==='home'){
+      title('晴湾市  /  橘子巷 7 号','我的小屋');wallet();
+      box(45,244,660,618,'#ebd7b8',20,'#bea889');landscape(67,272,214,176);
+      text('墙面',307,286,22,'#806952');line(310,312,670,312,'#bea584',2);
+      const wall=s.room.wall,shelf=s.room.shelf;
+      [489,358,613].forEach((x,i)=>{
+        box(x-47,347,94,115,'#fbefd9',6,'#ae9678');if(wall[i])sprite(wall[i],x-41,355,82,96);
+      });
+      text('置物架',75,564,22,'#806952');line(165,565,662,565,'#bea584',2);
+      [375,254,496,130,617].forEach((x,i)=>{
+        const id=shelf[i],h=i===0?130:104;
+        if(id)sprite(id,x-54,746-h,108,h);
+      });
+      box(73,749,604,19,'#aa7956',5);box(106,766,20,37,'#bd916c',4);box(621,766,20,37,'#bd916c',4);
+      if(!wall.length&&!shelf.length)text('第一箱带回来的东西，会摆在这里。',375,677,24,'#866f59','center');
+      if(s.receipt)text((s.receipt.items.maple?'带回红枫罩等 ':'这趟带回 ')+Object.keys(s.receipt.items).length+' 款　·　时薪 +¥'+s.receipt.raise+'　·　卖得 ¥'+s.receipt.earned,375,832,22,green,'center',false,620);
+      text('时薪  ¥'+Room.rate(s),52,914,31,green,'left',true);
+      button('claim','存钱罐　¥'+Math.floor(s.bank.earned/G.hour)+'　领取',331,875,370,75,'paper');
+      button('wall','墙面 · 整理',46,996,319,76,'paper');button('shelf','置物架 · 柜子',385,996,319,76,'paper');
+      button('map','出发',46,1112,428,91);button('record','试玩记录',494,1112,210,91,'paper');return;
+    }
+    if(scene==='room'){
+      const f=ui.surface,display=s.room[f],stash=Room.cabinet(s,f),sel=ui.roomItem;
+      title('我的小屋  /  陈列',f==='wall'?'墙面与柜子':'置物架与柜子','点一件展品可设最爱。点柜中物，再点展品就能互换。');
+      function tiles(ids,y,cols){
+        ids.forEach((id,i)=>{
+          const x=47+(i%cols)*131,top=y+Math.floor(i/cols)*121;
+          box(x,top,122,112,sel===id?'#ecd7a0':'#fff8e6',10,sel===id?red:'#c4b196');
+          sprite(id,x+29,top+4,65,71);text(name(id),x+61,top+91,19,ink,'center',false,114);
+          if(s.room.favorites[f]===id)text('♥',x+9,top+18,20,red);
+          d.hit('roomItem',x,top,122,112,id);
+        });
+      }
+      text('展出　·　第一位是 C 位',47,328,25,green);tiles(display,376,5);
+      text('柜子　·　'+stash.length+' 款',47,553,25,green);tiles(stash,595,5);
+      if(sel)text(name(sel)+'　收藏 '+s.collection[sel]+' 件',49,978,24);
+      button('fav','♥　最爱',46,1035,278,75,sel?'paper':'off');
+      button('tidy','帮我摆好看',344,1035,358,75);back();return;
+    }
+    if(scene==='record'){
+      const stats=s.stats, localDay=t=>{const a=new Date(t);return Date.UTC(a.getFullYear(),a.getMonth(),a.getDate())/86400000;};
+      title('旅行手账  /  本机记录','试玩记录');
+      const lines=[
+        ['试玩编号',stats.id],['试玩天数 / 打开次数','第 '+(1+localDay(now)-localDay(stats.since))+' 天 / '+stats.opens+' 次'],
+        ['累计在前台',Math.floor(stats.playMs/60000)+' 分 '+Math.floor(stats.playMs/1000)%60+' 秒'],
+        ['首关第一次连爆',stats.firstBurstMs==null?'尚未看到':(stats.firstBurstMs/1000).toFixed(1)+' 秒'],
+        ['晴湾毕业',s.graduated===null?'还在漫游':new Date(s.graduated).toLocaleString()],
+        ['苏州出行 / 城内日',stats.trips+' 趟 / '+stats.days+' 天'],
+        ['苏州三站最高星',['s1','s2','s3'].map(id=>(s.best[id]?.stars||0)+' 星').join('　')],
+        ['天平红枫标本',s.collection.maple||s.trip?.loot.maple?'已获得':'待收藏'],
+        ['小屋展品 / 一键整理',(s.room.wall.length+s.room.shelf.length)+' 件 / '+stats.tidy+' 次'],
+        ['累计领工资 / 当前时薪','¥'+stats.wages+' / ¥'+Room.rate(s)],['试玩广告',stats.ads+' 次']
+      ];
+      lines.forEach(([a,b],i)=>{const y=275+i*77;text(a,48,y,24);text(b,699,y,25,green,'right',true,388);line(48,y+37,700,y+37,'#d5c8ac',1);});
+      back();
+    }
+  }
+  return {draw};
+});
