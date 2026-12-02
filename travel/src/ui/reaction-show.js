@@ -2,27 +2,27 @@
   if(typeof module==='object')module.exports=make(require('../../data/cities'));else root.TravelShow=make(root.TravelData);
 })(this,function(C){
   'use strict';
-  // Physical performer, gesture, reach, target lift, target twist, squash, contact accent.
+  // Physical performer, gesture, reach, target lift, target twist, squash.
   const actions={
-    'ice/durian':['ice','frost',32,8,-.17,.13,'晶'], 'milk/durian':['milk','pour',31,10,.16,.15,'奶'],
-    'sock/clock':['sock','wrap',45,4,-.18,.26,'静'], 'console/clock':['console','game',27,5,.22,.18,'♪'],
-    'cat/fish':['cat','eat',48,13,.36,.25,'喵'], 'ice/soda':['ice','frost',32,17,.11,.18,'泡'],
-    'ice/milk':['ice','frost',38,11,-.22,.22,'沙'], 'ice/apple':['ice','frost',25,19,.28,.13,'冰'],
-    'cat/sock':['cat','knead',32,4,.10,.23,'爪'], 'cat/console':['cat','game',29,13,-.22,.16,'♥'],
-    'console/soda':['console','game',23,25,.34,.18,'○'], 'console/milk':['console','game',30,15,-.16,.12,'✦'],
-    'milk/apple':['milk','pour',28,20,.34,.13,'甜'], 'soda/apple':['soda','bubble',26,29,-.45,.21,'○'],
-    'fish/soda':['fish','bubble',38,16,.18,.15,'泡'],
-    'tea/cake':['tea','pour',27,10,.17,.16,'桂'], 'tea/seeds':['tea','pour',31,9,-.23,.11,'露'],
-    'seeds/cake':['seeds','petal',29,18,.16,.19,'桂'], 'tea/fan':['fan','fan',34,14,-.26,.10,'香'],
-    'fan/umbrella':['fan','fan',42,26,.40,.24,'风'], 'fan/pipa':['pipa','pluck',34,21,.44,.15,'♪'],
-    'umbrella/pipa':['umbrella','canopy',33,17,-.28,.13,'♫'], 'tea/pipa':['pipa','pluck',25,9,.22,.09,'♬'],
-    'umbrella/tea':['umbrella','canopy',38,10,.19,.17,'叶'],
-    'noodles/pork':['pork','topping',46,6,-.15,.26,'卤'], 'noodles/friedfish':['friedfish','topping',42,15,.40,.17,'酥'],
-    'noodles/shrimp':['shrimp','topping',41,20,-.36,.14,'鲜'], 'noodles/roe':['roe','topping',34,9,.18,.22,'黄'],
-    'noodles/tea':['tea','petal',27,12,.13,.08,'清'], 'wine/crab':['wine','drunk',43,6,.49,.16,'醉'],
-    'wine/tea':['wine','pour',35,18,-.24,.13,'酌'], 'crab/umbrella':['umbrella','canopy',32,19,.24,.11,'雨'],
-    '霸道气味弹':['durian','smell',23,4,-.24,.15,'晕'], '周末催命铃':['clock','ring',24,40,.35,.22,'铃'],
-    '蟹钳扎手':['crab','claw',43,32,-.32,.26,'疼']
+    'ice/durian':['ice','frost',32,8,-.17,.13], 'milk/durian':['milk','pour',31,10,.16,.15],
+    'sock/clock':['sock','wrap',45,4,-.18,.26], 'console/clock':['console','game',27,5,.22,.18],
+    'cat/fish':['cat','eat',48,13,.36,.25], 'ice/soda':['ice','frost',32,17,.11,.18],
+    'ice/milk':['ice','frost',38,11,-.22,.22], 'ice/apple':['ice','frost',25,19,.28,.13],
+    'cat/sock':['cat','knead',32,4,.10,.23], 'cat/console':['cat','game',29,13,-.22,.16],
+    'console/soda':['console','game',23,25,.34,.18], 'console/milk':['console','game',30,15,-.16,.12],
+    'milk/apple':['milk','pour',28,20,.34,.13], 'soda/apple':['soda','bubble',26,29,-.45,.21],
+    'fish/soda':['fish','bubble',38,16,.18,.15],
+    'tea/cake':['tea','pour',27,10,.17,.16], 'tea/seeds':['tea','pour',31,9,-.23,.11],
+    'seeds/cake':['seeds','petal',29,18,.16,.19], 'tea/fan':['fan','fan',34,14,-.26,.10],
+    'fan/umbrella':['fan','fan',42,26,.40,.24], 'fan/pipa':['pipa','pluck',34,21,.44,.15],
+    'umbrella/pipa':['umbrella','canopy',33,17,-.28,.13], 'tea/pipa':['pipa','pluck',25,9,.22,.09],
+    'umbrella/tea':['umbrella','canopy',38,10,.19,.17],
+    'noodles/pork':['pork','topping',46,6,-.15,.26], 'noodles/friedfish':['friedfish','topping',42,15,.40,.17],
+    'noodles/shrimp':['shrimp','topping',41,20,-.36,.14], 'noodles/roe':['roe','topping',34,9,.18,.22],
+    'noodles/tea':['tea','petal',27,12,.13,.08], 'wine/crab':['wine','drunk',43,6,.49,.16],
+    'wine/tea':['wine','pour',35,18,-.24,.13], 'crab/umbrella':['umbrella','canopy',32,19,.24,.11],
+    '霸道气味弹':['durian','smell',23,4,-.24,.15], '周末催命铃':['clock','ring',24,40,.35,.22],
+    '蟹钳扎手':['crab','claw',43,32,-.32,.26]
   };
   // The target here is the sticker that changes, regardless of the wave's direction.
   const appearances={
