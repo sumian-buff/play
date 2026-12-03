@@ -30,7 +30,7 @@
     s.room[surface][i]=id;return true;
   }
   function rate(s){
-    return E.baseHourly+Object.keys(s.collection).reduce((n,id)=>n+E.hourlyBonus[id==='maple'?'maple':C.levels.slice(0,5).some(L=>L.pieces.some(it=>it.type===id))?'qingwan':'suzhou'],0);
+    return E.baseHourly+E.collectionPay(s);
   }
   return {add,arrange,swap,favorite,cabinet,rate};
 });

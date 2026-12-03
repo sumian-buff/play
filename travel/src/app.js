@@ -1,7 +1,7 @@
 (function(root,make){
-  if(typeof module==='object')module.exports=make(require('../data/cities'),require('./engine/rules'),require('./progress/game'),require('./progress/room'),require('./save/store'),require('./ui/paper'),require('./scenes/travel'),require('./scenes/packing'),require('./ui/packing-input'),require('./ui/reaction-show'));
-  else root.TravelApp=make(root.TravelData,root.TravelRules,root.TravelGame,root.TravelRoom,root.TravelStore,root.TravelPaper,root.TravelScenes,root.TravelPacking,root.TravelGesture,root.TravelShow);
-})(this,function(C,R,G,Room,Store,Paper,Scenes,Packing,P,Show){
+  if(typeof module==='object')module.exports=make(require('../data/cities'),require('./engine/rules'),require('./progress/game'),require('./progress/room'),require('./save/store'),require('./ui/paper'),require('./scenes/travel'),require('./scenes/packing'),require('./ui/packing-input'),require('./ui/reaction-show'),require('./scenes/daily'),require('./scenes/city-journal'));
+  else root.TravelApp=make(root.TravelData,root.TravelRules,root.TravelGame,root.TravelRoom,root.TravelStore,root.TravelPaper,root.TravelScenes,root.TravelPacking,root.TravelGesture,root.TravelShow,root.TravelDailyScenes,root.TravelCityJournal);
+})(this,function(C,R,G,Room,Store,Paper,Scenes,Packing,P,Show,DailyScenes,Journal){
   'use strict';
   const holdMs=440,slop=8;
   const isPiece=hit=>hit?.id==='tray'||hit?.id==='piece';
@@ -40,21 +40,25 @@
     }
     function action(s,id,arg){
       const b=s.box;
+      if(DailyScenes.action(s,id,arg,clock(),notify)||Journal.action(s,id,arg,ui,clock()))return;
       switch(id){
         case 'start':case 'level':G.openBox(s,id==='start'?'q1':arg);break;
         case 'selectOrder':ui.order=arg;break;
         case 'confirmOrder':G.openBox(s,'s2',ui.order);break;
-        case 'map':case 'ticket':case 'record':case 'home':s.scene=id;break;
-        case 'qingwan':s.scene='city';break;
+        case 'ticket':s.destination=arg||'suzhou';s.scene='ticket';break;
+        case 'map':case 'record':case 'home':s.scene=id;break;
+        case 'cityPage':ui.cityPage=arg;break;
+        case 'mapPage':ui.mapPage=arg;break;
+        case 'qingwan':ui.cityPage=0;s.scene='city';break;
         case 'buy':
-          if(port.canDepart())G.buy(s);
+          if(port.canDepart()){if(G.buy(s,Journal.destination(s)))ui.cityPage=0;}
           else notify('网络尚未连通，车票未扣款。连好后再点出发。');
           break;
         case 'pause':s.scene='pause';break;
         case 'resume':s.scene='pack';break;
         case 'abandon':s.box=null;s.scene=s.trip?.remaining===0?'night':'city';break;
         case 'homeTrip':G.home(s);break;
-        case 'ad':case 'stay':G.more(s,id==='ad');break;
+        case 'stay':G.more(s,false);break;
         case 'dismiss':G.dismiss(s);break;
         case 'finish':G.settle(s);break;
         case 'back':s.scene=s.scene==='order'?'city':s.scene==='ticket'?'map':'home';break;
@@ -159,10 +163,12 @@
       }catch(e){notify(e.message);}
     }
     function paint(){
+      store.reading(Boolean(ui.observe)&&store.state.scene==='pack');
       d.begin();
       if(!ready){d.title('晴湾市','（暂名）旅行箱',loadError?'贴纸没装好，点屏幕重试。':'正在整理行李……');return;}
       const s=store.state;
-      if(['pack','show'].includes(s.scene))packing.draw(s,ui,clock());else Scenes.draw(d,s,ui,clock());
+      if(['pack','show'].includes(s.scene))packing.draw(s,ui,clock());
+      else if(!DailyScenes.draw(d,s,ui,clock(),Scenes.draw)&&!Journal.draw(d,s,ui,clock()))Scenes.draw(d,s,ui,clock());
       if(s.scene==='result')packing.drawResult(s.box,ui.resultShow,clock());
       if(clock()<messageUntil){d.box(49,1258,652,62,'#4a5149',13);d.text(message,375,1288,23,'#fff7e4','center',false,630);}
     }
@@ -172,6 +178,11 @@
         if(ready)store.update();
         inspectHeld(now);
         const s=store.state;
+        if(s.residenceReceipt&&!s.residenceReceipt.shown&&!s.box&&!s.trip&&
+          ['home','residence','city','map','ticket','cityJournal','residenceOffer'].includes(s.scene)){
+          store.act(save=>{save.residenceReceipt.shown=true;save.scene='residenceReceipt';});
+          pointer=null;sync();
+        }
         if(s.scene==='show'){
           Show.advance(ui.show,Math.max(0,now-previous),port.sound);
           const beat=ui.show.beats[ui.show.index];
