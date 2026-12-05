@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>晴湾装箱 · 末班渡轮</title>
+  <style>
+    * { box-sizing: border-box }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #f6f2e8 }
+    body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none }
+  </style>
+</head>
+<body>
+  <canvas id="game" aria-label="晴湾装箱。轻点物件旋转，拖到另一件物品上合成。装好后拉上拉链。"></canvas>
+  <script src="src/ferry-data.js"></script>
+  <script src="src/data.js"></script>
+  <script src="src/rules.js"></script>
+  <script src="src/timing.js"></script>
+  <script src="src/layout.js"></script>
+  <script src="src/play.js"></script>
+  <script src="src/ferry-view.js"></script>
+  <script src="src/view.js"></script>
+  <script src="src/platform.js"></script>
+  <script>window.gridGame = GridPlatform.boot();</script>
+</body>
+</html>
