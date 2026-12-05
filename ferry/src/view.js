@@ -288,8 +288,10 @@
   }
   function overlay(c,app,u) {
     const g=app.gesture,v=app.preview,b=u.board;
-    if(g?.mode==='drag' || (g?.mode==='press' && g.p.x===null)){
-      const anchor=layout.anchor(g.p),scale=b.cell;
+    if(g?.mode==='drag' || g?.mode==='held' || (g?.mode==='press' && g.p.x===null)){
+      const anchor=layout.anchor(g.p);
+      const age=app.now()-(g.pickedAt??-Infinity);
+      const scale=b.cell*(age>=0 && age<T.pickup ? 1+.05*Math.sin(Math.PI*age/T.pickup) : 1);
       const tipY=g.y-layout.lift;
       line(c,[[g.x,tipY],[g.x,g.y-5]],'rgba(47,70,65,.40)',1.5);
       c.save();c.globalAlpha=v?.dest ? (g.p.art ? .72 : .25) : .93;

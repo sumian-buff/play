@@ -210,7 +210,7 @@
       const x=tile.x+tile.w/2+v.shake(app,p.id),cy=tile.y+(tile.h-16)/2;
       const s=rules.shape(p.type,p.turn,p.art),scale=u.bagCell;
       c.save();
-      if(app.gesture?.p===p && ['press','drag'].includes(app.gesture.mode))c.globalAlpha=.28;
+      if(app.gesture?.p===p && ['press','held','drag'].includes(app.gesture.mode))c.globalAlpha=.28;
       v.reveal(c,app,p.id,x,cy);
       c.shadowColor=glow?'#ffe29b':'rgba(61,34,19,.48)';c.shadowBlur=glow?12:2;c.shadowOffsetY=glow?0:1;
       const pulse=app.idleGlow(p);
@@ -230,7 +230,7 @@
         c.strokeStyle='#806142';c.lineWidth=1.7;c.stroke();c.restore();
       }
       const rail=u.bagRail,y=rail.y+rail.h/2,x=rail.x+rail.w*.28,w=rail.w*.44;
-      ink(c,app,'横滑 · 上拖拿起',x-10,y,11,'right');
+      ink(c,app,'横滑 · 按住拿起',x-10,y,11,'right');
       rounded(c,x,y-2,w,4,2);c.fillStyle='#d9bb91';c.fill();
       const thumb=w*u.inner.w/(u.inner.w+u.maxScroll);
       rounded(c,x+(w-thumb)*u.bagScroll/u.maxScroll,y-2,thumb,4,2);

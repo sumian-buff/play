@@ -118,6 +118,7 @@
     }, {
       name: '末班渡轮', hint: '末班船要开了，把晴湾的风景和路上吃的都塞进箱子吧。',
       art: 'ferry', box: openCase(), hardware, cornerRadius, finish: ferry.finish,
+      bagHoldMs: 200,
       bag: ['film','camera','lighthouse','boat','card','album','rice','shiso','fish','cap','map'],
       example: {id:10,x:6,y:6},
       stars: {allInside:3,perParcel:1,minimum:1}, postage: {canRecallBeforeZip:true},

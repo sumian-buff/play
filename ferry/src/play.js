@@ -7,17 +7,17 @@
   const bagSlop=8, swipeRatio=1.35, glideTime=100, maxGlideSpeed=.85;
   const zipCommit=.70,zipPulseTeeth=4;
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
-  function create({now=Date.now, click=()=>{}, drop=()=>{}, finish=()=>{}, vibrate=()=>{}, zipTick=()=>{},
+  function create({now=Date.now, click=()=>{}, pickup=()=>{}, drop=()=>{}, finish=()=>{}, vibrate=()=>{}, zipTick=()=>{},
     discoveries=[],remember=()=>{}}={}) {
     const app={known:new Set(discoveries),height:740,scroll:0};
     const recipeKey=r=>r.source+'/'+r.target;
     function open(index) {
       Object.assign(app,{index,state:rules.create(data.levels[index]),gesture:null,preview:null,
         message:null,shake:null,flash:null,zipAt:null,zipFrom:0,zipBack:null,finishPlayed:false,menu:false,parcelsOpen:false,
-        lastInput:now(),scroll:0,scrollSpeed:0,lastFrame:now(),
+        lastInput:now(),scroll:0,scrollSpeed:0,scrollPull:0,lastFrame:now(),
         clue:{failures:0,lastProgress:now(),pose:null,offered:false,adAt:null,landing:null,whole:false}});
     }
-    function ui() { return L.layout(app.state,app.height,app.scroll,app.menu); }
+    function ui() { return L.layout(app.state,app.height,app.scroll,app.menu,app.scrollPull); }
     function hint(text,span=T.nameHold,product=null,target=null) { app.message={text,until:now()+span,product,target}; }
     function unfinished() {
       return !app.state.zipped && app.state.pieces.some(p=>p.x===null && !p.mailed);
@@ -116,24 +116,38 @@
       }
       const g=app.gesture;
       let changed=updateClue(time,!g);
+      if(g?.mode==='press' && g.fromBag && time-g.at>=app.state.level.bagHoldMs &&
+        Math.hypot(g.x-g.sx,g.y-g.sy)<bagSlop){
+        pickUp(g,'held',time);
+        changed=true;
+      }
+      if(g?.pickedAt!==undefined){
+        if(time-g.pickedAt>=T.pickup)delete g.pickedAt;
+        changed=true;
+      }
       if(app.zipBack){
         if(time-app.zipBack.at>=T.zipBack)app.zipBack=null;
         changed=true;
       }
+      if (!g && app.scrollPull && elapsed) {
+        app.scrollPull*=Math.exp(-elapsed/48);
+        if(Math.abs(app.scrollPull)<.25)app.scrollPull=0;
+        changed=true;
+      }
       if (app.scrollSpeed && elapsed) {
         const end=ui().maxScroll,decay=Math.exp(-elapsed/glideTime);
-        const next=clamp(app.scroll+app.scrollSpeed*glideTime*(1-decay),0,end);
+        const before=app.scroll;
+        shiftBag(app.scroll+app.scrollSpeed*glideTime*(1-decay),end);
         app.scrollSpeed*=decay;
-        if(next===0 || next===end || Math.abs(app.scrollSpeed)<.02)app.scrollSpeed=0;
-        changed=changed || next!==app.scroll;
-        app.scroll=next;
+        if(app.scroll===0 || app.scroll===end || Math.abs(app.scrollSpeed)<.02)app.scrollSpeed=0;
+        changed=changed || before!==app.scroll || !!app.scrollPull;
       }
       if (g?.mode!=='drag') return changed;
       const u=ui();
       if (u.maxScroll && L.inRect(u.bag,g.x,g.y)) {
         const edge=g.x<u.inner.x+16 ? -1 : g.x>u.inner.x+u.inner.w-16 ? 1 : 0;
-        const next=Math.max(0,Math.min(u.maxScroll,u.bagScroll+edge*elapsed*0.38));
-        if (next!==app.scroll) { app.scroll=next; app.preview=preview(); }
+        const next=clamp(u.bagScroll+edge*elapsed*.24,0,u.maxScroll);
+        if (next!==app.scroll) { app.scroll=next; app.preview=preview(); changed=true; }
       }
       return changed;
     }
@@ -209,19 +223,27 @@
       }
       if (app.state.zipped) return;
       const p=L.at(app.state,u,x,y);
-      const fromBag=Boolean(app.state.level.art && p?.x===null);
+      const fromBag=Boolean(app.state.level.bagHoldMs && p?.x===null);
       if (p) app.gesture={mode:'press',p,sx:x,sy:y,x,y,fromBag,at:now(),
         initial:u.bagScroll,movedAt:now(),speed:0};
       else if (L.inRect(u.bag,x,y)) app.gesture={mode:'scroll',sx:x,x,y,initial:u.bagScroll,movedAt:now(),speed:0};
     }
+    function shiftBag(raw,end) {
+      app.scroll=clamp(raw,0,end);
+      app.scrollPull=app.state.level.art && end ? clamp((app.scroll-raw)*.22,-12,12) : 0;
+    }
     function scrollByTouch(g,x) {
-      const next=clamp(g.initial+g.sx-x,0,ui().maxScroll);
+      const before=app.scroll;
+      shiftBag(g.initial+g.sx-x,ui().maxScroll);
       const time=now();
       if(x!==g.x){
-        g.speed=clamp((next-app.scroll)/Math.max(8,time-g.movedAt),-maxGlideSpeed,maxGlideSpeed);
+        g.speed=clamp((app.scroll-before)/Math.max(8,time-g.movedAt),-maxGlideSpeed,maxGlideSpeed);
         g.movedAt=time;
       }
-      app.scroll=next;
+    }
+    function pickUp(g,mode,time) {
+      g.mode=mode;g.pickedAt=time;
+      pickup();
     }
     function move(x,y) {
       const g=app.gesture;
@@ -239,11 +261,12 @@
           }
         }
       }
+      if(g.mode==='held' && Math.hypot(dx,dy)>=bagSlop)g.mode='drag';
       if (g.mode==='press'){
         if(!g.fromBag && Math.hypot(dx,dy)>=6)g.mode='drag';
         if(g.fromBag){
           if(Math.abs(dx)>=bagSlop && Math.abs(dx)>Math.abs(dy)*swipeRatio)g.mode='scroll';
-          else if(dy<=-bagSlop && -dy>Math.abs(dx)/swipeRatio)g.mode='drag';
+          else if(dy<=-bagSlop && -dy>Math.abs(dx)/swipeRatio)pickUp(g,'drag',now());
           else if(dy>=bagSlop && dy>Math.abs(dx)/swipeRatio)g.mode='ignore';
         }
       }
@@ -262,7 +285,7 @@
       }
       const p=g.p, before=rules.progress(app.state), v=app.preview,clue=app.clue;
       let advanced=false;
-      if (g.mode==='press' && (!g.fromBag || now()-g.at<=T.bagTap) && !rules.turnPiece(app.state,p)) {
+      if (g.mode==='press' && (!g.fromBag || now()-g.at<app.state.level.bagHoldMs) && !rules.turnPiece(app.state,p)) {
         app.shake={id:p.id,at:now()}; hint('转不过去，碰到边了',650);clue.failures++;
       } else if (g.mode==='drag') {
         if (v.kind==='merge') {
@@ -295,9 +318,9 @@
       if (kind==='cancel') {
         const g=app.gesture;
         if(g?.mode==='zip' && g.travel>0)app.zipBack={from:g.travel,at:now()};
-        app.gesture=null; app.preview=null;app.scrollSpeed=0;
+        app.gesture=null; app.preview=null;app.scrollSpeed=0;app.scrollPull=0;
       }
-      else if (kind==='down') { app.scrollSpeed=0;down(x,y); }
+      else if (kind==='down') { app.scrollSpeed=0;down(x,y);app.scrollPull=0; }
       else if (kind==='move') move(x,y);
       else if (kind==='up') up(x,y);
     }

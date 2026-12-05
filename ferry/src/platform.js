@@ -63,7 +63,8 @@
         else window.localStorage.setItem(key,JSON.stringify(keys));
       } catch { /* Keep discoveries in memory when storage is unavailable. */ }
     }
-    const app=play.create({click:()=>sound.play('latch'),drop:()=>sound.play('drop'),finish:()=>sound.play('finish'),
+    const app=play.create({click:()=>sound.play('latch'),pickup:()=>{if(mini)vibrate();},
+      drop:()=>sound.play('drop'),finish:()=>sound.play('finish'),
       zipTick:()=>{sound.play('drop',.35);vibrate();},vibrate,discoveries,remember});
     let scale,left,top,ratio,active=null,dirty=true;
     loadArt(mini,app,()=>{dirty=true;});

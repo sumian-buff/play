@@ -2,7 +2,7 @@
   'use strict';
   const rules=typeof module==='object' ? require('./rules') : globalThis.GridRules;
   const lift=34;
-  function layout(state, height, scroll=0, menu=false) {
+  function layout(state, height, scroll=0, menu=false, pull=0) {
     if (state.level.art) {
       const bagHeight=Math.min(244,Math.max(184,height*.28));
       const bag={x:11,y:height-62-bagHeight,w:368,h:bagHeight};
@@ -23,7 +23,7 @@
       });
       const maxScroll=Math.max(0,stripWidth-inner.w);
       const bagScroll=Math.min(scroll,maxScroll);
-      for(const tile of tiles)tile.x+=(Math.max(0,inner.w-stripWidth)/2)-bagScroll;
+      for(const tile of tiles)tile.x+=Math.max(0,inner.w-stripWidth)/2-bagScroll+pull;
       const parcels=state.pieces.filter(p=>p.mailed).map((p,i)=>({
         id:p.id,x:23+i%3*115,y:bag.y+31+Math.floor(i/3)*32,w:112,h:30
       }));
