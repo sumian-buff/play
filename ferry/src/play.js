@@ -4,13 +4,17 @@
   const rules=typeof module==='object' ? require('./rules') : globalThis.GridRules;
   const L=typeof module==='object' ? require('./layout') : globalThis.GridLayout;
   const T=typeof module==='object' ? require('./timing') : globalThis.GridTiming;
-  function create({now=Date.now, click=()=>{}, drop=()=>{}, finish=()=>{}, vibrate=()=>{}, discoveries=[],remember=()=>{}}={}) {
+  const bagSlop=8, swipeRatio=1.35, glideTime=100, maxGlideSpeed=.85;
+  const zipCommit=.70,zipPulseTeeth=4;
+  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+  function create({now=Date.now, click=()=>{}, drop=()=>{}, finish=()=>{}, vibrate=()=>{}, zipTick=()=>{},
+    discoveries=[],remember=()=>{}}={}) {
     const app={known:new Set(discoveries),height:740,scroll:0};
     const recipeKey=r=>r.source+'/'+r.target;
     function open(index) {
       Object.assign(app,{index,state:rules.create(data.levels[index]),gesture:null,preview:null,
-        message:null,shake:null,flash:null,zipAt:null,finishPlayed:false,menu:false,parcelsOpen:false,
-        lastInput:now(),scroll:0,lastFrame:now(),
+        message:null,shake:null,flash:null,zipAt:null,zipFrom:0,zipBack:null,finishPlayed:false,menu:false,parcelsOpen:false,
+        lastInput:now(),scroll:0,scrollSpeed:0,lastFrame:now(),
         clue:{failures:0,lastProgress:now(),pose:null,offered:false,adAt:null,landing:null,whole:false}});
     }
     function ui() { return L.layout(app.state,app.height,app.scroll,app.menu); }
@@ -111,7 +115,19 @@
         app.finishPlayed=true; finish();
       }
       const g=app.gesture;
-      const changed=updateClue(time,!g);
+      let changed=updateClue(time,!g);
+      if(app.zipBack){
+        if(time-app.zipBack.at>=T.zipBack)app.zipBack=null;
+        changed=true;
+      }
+      if (app.scrollSpeed && elapsed) {
+        const end=ui().maxScroll,decay=Math.exp(-elapsed/glideTime);
+        const next=clamp(app.scroll+app.scrollSpeed*glideTime*(1-decay),0,end);
+        app.scrollSpeed*=decay;
+        if(next===0 || next===end || Math.abs(app.scrollSpeed)<.02)app.scrollSpeed=0;
+        changed=changed || next!==app.scroll;
+        app.scroll=next;
+      }
       if (g?.mode!=='drag') return changed;
       const u=ui();
       if (u.maxScroll && L.inRect(u.bag,g.x,g.y)) {
@@ -119,6 +135,7 @@
         const next=Math.max(0,Math.min(u.maxScroll,u.bagScroll+edge*elapsed*0.38));
         if (next!==app.scroll) { app.scroll=next; app.preview=preview(); }
       }
+      return changed;
     }
     function closeBag() {
       const progress=rules.progress(app.state);
@@ -126,10 +143,31 @@
       app.state.zipped=true;
       app.message=null;
       Object.assign(app.clue,{pose:null,whole:false,adAt:null,landing:null});
-      const g=app.gesture,travel=Math.max(0,Math.min(.95,(g.x-g.sx)/(ui().zip.w-40)));
-      app.zipAt=now()-travel*zipDuration();
+      const g=app.gesture;
+      if(app.state.level.art){
+        app.zipFrom=g.travel;
+        app.zipAt=now();
+      } else {
+        const travel=clamp((g.x-g.sx)/(ui().zip.w-40),0,.95);
+        app.zipAt=now()-travel*zipDuration();
+      }
     }
     function zipDuration() { return app.state.level.art ? T.ferryZip : T.zip; }
+    function zipProgress() {
+      if(app.zipAt!==null)return app.zipFrom+(1-app.zipFrom)*clamp((now()-app.zipAt)/T.zipPull,0,1);
+      if(app.gesture?.mode==='zip')return app.gesture.travel;
+      if(app.zipBack)return app.zipBack.from*(1-clamp((now()-app.zipBack.at)/T.zipBack,0,1))**3;
+      return 0;
+    }
+    function releaseZip(g,x,y) {
+      const u=ui();
+      if(!u.zipTrack) {
+        if(L.inRect(u.zip,x,y))closeBag();
+        return;
+      }
+      if(g.moved ? g.travel>=zipCommit : L.inRect(u.zip,x,y))closeBag();
+      else if(g.travel>0)app.zipBack={from:g.travel,at:now()};
+    }
     function down(x,y) {
       const u=ui(), index=u.levels.findIndex(rect=>L.inRect(rect,x,y));
       if (index>=0) { open(index); return; }
@@ -164,32 +202,67 @@
       if (L.inRect(u.zip,x,y)) {
         if (app.state.zipped) { open((app.index+1)%data.levels.length); return; }
         if (u.post && !rules.progress(app.state).all) {hint('纸袋里还有东西');return;}
-        app.gesture={mode:'zip',sx:x,sy:y,x,y};
+        app.zipBack=null;
+        const pull=Boolean(u.zipTrack && Math.abs(x-u.zipTrack.start)<=24);
+        app.gesture={mode:'zip',sx:x,sy:y,x,y,pull,travel:0,notch:0,pulsedAt:-Infinity,moved:false};
         return;
       }
       if (app.state.zipped) return;
       const p=L.at(app.state,u,x,y);
-      if (p) app.gesture={mode:'press',p,sx:x,sy:y,x,y};
-      else if (L.inRect(u.bag,x,y)) app.gesture={mode:'scroll',sx:x,x,y,initial:u.bagScroll};
+      const fromBag=Boolean(app.state.level.art && p?.x===null);
+      if (p) app.gesture={mode:'press',p,sx:x,sy:y,x,y,fromBag,at:now(),
+        initial:u.bagScroll,movedAt:now(),speed:0};
+      else if (L.inRect(u.bag,x,y)) app.gesture={mode:'scroll',sx:x,x,y,initial:u.bagScroll,movedAt:now(),speed:0};
+    }
+    function scrollByTouch(g,x) {
+      const next=clamp(g.initial+g.sx-x,0,ui().maxScroll);
+      const time=now();
+      if(x!==g.x){
+        g.speed=clamp((next-app.scroll)/Math.max(8,time-g.movedAt),-maxGlideSpeed,maxGlideSpeed);
+        g.movedAt=time;
+      }
+      app.scroll=next;
     }
     function move(x,y) {
       const g=app.gesture;
       if (!g) return;
-      g.x=x; g.y=y;
-      if (g.mode==='scroll') {
-        app.scroll=Math.max(0,Math.min(ui().maxScroll,g.initial+g.sx-x));
-        return;
+      const dx=x-g.sx,dy=y-g.sy;
+      if(g.mode==='zip' && app.state.level.art){
+        g.moved=g.moved || Math.hypot(dx,dy)>=bagSlop;
+        if(g.moved && g.pull){
+          const track=ui().zipTrack;
+          g.travel=clamp(dx/(track.end-track.start),0,1);
+          const notch=Math.floor(g.travel*track.teeth/zipPulseTeeth);
+          if(notch>g.notch){
+            g.notch=notch;
+            if(now()-g.pulsedAt>=55){g.pulsedAt=now();zipTick();}
+          }
+        }
       }
-      if (g.mode==='press' && Math.hypot(x-g.sx,y-g.sy)>=6) g.mode='drag';
+      if (g.mode==='press'){
+        if(!g.fromBag && Math.hypot(dx,dy)>=6)g.mode='drag';
+        if(g.fromBag){
+          if(Math.abs(dx)>=bagSlop && Math.abs(dx)>Math.abs(dy)*swipeRatio)g.mode='scroll';
+          else if(dy<=-bagSlop && -dy>Math.abs(dx)/swipeRatio)g.mode='drag';
+          else if(dy>=bagSlop && dy>Math.abs(dx)/swipeRatio)g.mode='ignore';
+        }
+      }
+      if (g.mode==='scroll')scrollByTouch(g,x);
+      g.x=x;g.y=y;
       if (g.mode==='drag') app.preview=preview();
     }
     function up(x,y) {
       move(x,y);
       const g=app.gesture;
       if (!g) return;
+      if (g.mode==='scroll'){
+        if(app.state.level.art && now()-g.movedAt<=90)app.scrollSpeed=g.speed;
+        app.gesture=null;
+        return;
+      }
       const p=g.p, before=rules.progress(app.state), v=app.preview,clue=app.clue;
       let advanced=false;
-      if (g.mode==='press' && !rules.turnPiece(app.state,p)) {
+      if (g.mode==='press' && (!g.fromBag || now()-g.at<=T.bagTap) && !rules.turnPiece(app.state,p)) {
         app.shake={id:p.id,at:now()}; hint('转不过去，碰到边了',650);clue.failures++;
       } else if (g.mode==='drag') {
         if (v.kind==='merge') {
@@ -205,7 +278,7 @@
         else if (v.kind==='post') {rules.mail(app.state,p);hint('已寄回家 · 点邮戳取回',900);}
         else if (v.kind==='bag' && p.x!==null) { p.x=null; p.y=null;clue.failures++; }
         else if (v.kind==='invalid') {hint('这里放不下',600);clue.failures++;}
-      } else if (g.mode==='zip' && L.inRect(ui().zip,x,y)) closeBag();
+      } else if (g.mode==='zip') releaseZip(g,x,y);
       else if (g.mode==='ad' && L.inRect(ui().clueButton,x,y))clue.adAt=now()+app.state.level.hints.adMs;
       app.gesture=null; app.preview=null;
       if(clue.pose && !needsPose(clue.pose)){
@@ -219,8 +292,12 @@
     function input(kind,x,y) {
       tick();
       app.lastInput=now();
-      if (kind==='cancel') { app.gesture=null; app.preview=null; }
-      else if (kind==='down') down(x,y);
+      if (kind==='cancel') {
+        const g=app.gesture;
+        if(g?.mode==='zip' && g.travel>0)app.zipBack={from:g.travel,at:now()};
+        app.gesture=null; app.preview=null;app.scrollSpeed=0;
+      }
+      else if (kind==='down') { app.scrollSpeed=0;down(x,y); }
       else if (kind==='move') move(x,y);
       else if (kind==='up') up(x,y);
     }
@@ -230,7 +307,7 @@
       if(!['camera','film'].every(type=>app.state.pieces.some(item=>item.type===type && !item.mailed)))return 0;
       return 12*Math.sin(Math.PI*(elapsed-15000)/1600)**2;
     }
-    Object.assign(app,{ui,input,tick,open,now,idleGlow,clueButtonVisible});
+    Object.assign(app,{ui,input,tick,open,now,idleGlow,clueButtonVisible,zipProgress});
     open(3);
     return app;
   }

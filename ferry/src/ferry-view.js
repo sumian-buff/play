@@ -135,9 +135,8 @@
         c.lineWidth=2.4;c.shadowColor='#ffbe67';c.shadowBlur=7;c.stroke();c.restore();
       }
     }
-    const g=app.gesture;
-    const manual=g?.mode==='zip' && progress.all ? Math.max(0,Math.min(.95,(g.x-g.sx)/(u.zip.w-40))) : 0;
-    const fraction=app.zipAt===null?manual:Math.min(1,Math.max(0,(now-app.zipAt)/timing.ferryZip));
+    const fraction=app.zipAt===null?0:Math.min(1,Math.max(0,
+      (now-app.zipAt-timing.zipPull)/(timing.ferryZip-timing.zipPull)));
     if(fraction>0){
       // Reveal the cover from the hinged edge, then move the brass slider along its seam.
       const hinge=Math.min(1,fraction/.68),amount=hinge*hinge*(3-2*hinge);
@@ -211,7 +210,7 @@
       const x=tile.x+tile.w/2+v.shake(app,p.id),cy=tile.y+(tile.h-16)/2;
       const s=rules.shape(p.type,p.turn,p.art),scale=u.bagCell;
       c.save();
-      if(app.gesture?.p===p)c.globalAlpha=.28;
+      if(app.gesture?.p===p && ['press','drag'].includes(app.gesture.mode))c.globalAlpha=.28;
       v.reveal(c,app,p.id,x,cy);
       c.shadowColor=glow?'#ffe29b':'rgba(61,34,19,.48)';c.shadowBlur=glow?12:2;c.shadowOffsetY=glow?0:1;
       const pulse=app.idleGlow(p);
@@ -221,8 +220,17 @@
     }
     c.restore();
     if(u.maxScroll){
+      const {inner}=u,cy=inner.y+inner.h/2;
+      for(const side of [-1,1]){
+        if(side<0 ? u.bagScroll<=1 : u.bagScroll>=u.maxScroll-1)continue;
+        const cx=side<0 ? inner.x-4 : inner.x+inner.w+4;
+        c.save();c.translate(cx,cy);
+        rounded(c,-7,-13,14,26,6);c.fillStyle='#f8e7c8';c.fill();
+        c.beginPath();c.moveTo(-side*1.7,-4);c.lineTo(side*2.1,0);c.lineTo(-side*1.7,4);
+        c.strokeStyle='#806142';c.lineWidth=1.7;c.stroke();c.restore();
+      }
       const rail=u.bagRail,y=rail.y+rail.h/2,x=rail.x+rail.w*.28,w=rail.w*.44;
-      ink(c,app,'‹ 左右滑动 ›',x-10,y,11,'right');
+      ink(c,app,'横滑 · 上拖拿起',x-10,y,11,'right');
       rounded(c,x,y-2,w,4,2);c.fillStyle='#d9bb91';c.fill();
       const thumb=w*u.inner.w/(u.inner.w+u.maxScroll);
       rounded(c,x+(w-thumb)*u.bagScroll/u.maxScroll,y-2,thumb,4,2);
@@ -243,6 +251,30 @@
     if(msg.product)mini(c,{type:msg.product,turn:0,art:'ferry'},-57,0,38,29,{images:app.images});
     ink(c,app,msg.text,msg.product?15:4,0,msg.product?21:16,'center');c.restore();
   }
+  function zipper(c,app,u) {
+    const z=u.zip,track=u.zipTrack,image=app.images['zip-button'],h=z.h-4;
+    c.drawImage(image,z.x,z.y+2,z.w,h);
+    // Cover the fixed illustration inside the strap with its own leather texture.
+    c.drawImage(image,image.width*.36,image.height*.30,image.width*.40,image.height*.60,
+      z.x+z.w*.093,z.y+2+h*.30,z.w*.25,h*.60);
+    const {start,end,y,teeth}=track,fraction=app.zipProgress(),step=(end-start)/teeth;
+    rounded(c,start-5,y-5,end-start+10,10,4);
+    c.fillStyle='#372e25';c.fill();c.lineWidth=1;c.strokeStyle='#a38b5f';c.stroke();
+    c.beginPath();
+    for(let i=0;i<teeth;i++){
+      const x=start+(i+.5)*step;
+      c.moveTo(x-1.4,y-3);c.lineTo(x+.4,i<teeth*fraction?y+2:y-1);
+      c.moveTo(x+1.6,y+3);c.lineTo(x-.2,i<teeth*fraction?y-2:y+1);
+    }
+    c.strokeStyle='#dbb36d';c.lineWidth=1.35;c.stroke();
+    const age=app.now()-app.flash;
+    c.save();c.translate(start+fraction*(end-start),y);
+    if(age>=0 && age<600 && !app.gesture && app.zipAt===null)
+      c.rotate(Math.sin(age/34)*.30*(1-age/600));
+    rounded(c,-4.6,-4.6,9.2,9.2,2.1);c.fillStyle='#7e5229';c.fill();c.strokeStyle='#f0cf89';c.stroke();
+    rounded(c,-2.3,-.8,4.6,8.5,1.7);c.fillStyle='#bd8944';c.fill();c.stroke();
+    c.restore();
+  }
   function draw(c,app,u,progress,helpers) {
     backing(c,app);header(c,app,u);suitcase(c,app,u,progress,helpers);bag(c,app,u,progress,helpers);
     const z=u.zip;
@@ -252,18 +284,10 @@
       c.setLineDash([2,3]);c.strokeStyle='#b7b5a2';c.lineWidth=1;c.stroke();c.setLineDash([]);
       rounded(c,z.x+26,z.y+15,10,14,4);c.strokeStyle='#d6d4c0';c.stroke();
       c.fillStyle='#d6d4c0';c.fillRect(z.x+24,z.y+21,14,9);
-    } else {
-      const age=app.now()-app.flash;
-      c.drawImage(app.images['zip-button'],z.x,z.y+2,z.w,z.h-4);
-      if(age>=0 && age<600){
-        c.save();c.translate(z.x+z.w*.123,z.y+z.h*.49);
-        c.rotate(Math.sin(age/34)*.46*(1-age/600));
-        rounded(c,-2.4,-1,4.8,11,2);c.fillStyle='#b88337';c.fill();c.strokeStyle='#f5cd81';c.lineWidth=1.2;c.stroke();
-        c.restore();
-      }
-    }
+    } else zipper(c,app,u);
     const text=app.finishPlayed?'再玩一轮':app.zipAt!==null?'正在合箱':'拉上拉链';
-    ink(c,app,text,z.x+z.w*.57,z.y+z.h/2,19,'center',true);c.restore();
+    ink(c,app,text,z.x+z.w*(progress.all ? .5 : .57),z.y+(progress.all?13:z.h/2),
+      progress.all?15:19,'center',true);c.restore();
     const p=u.post;
     c.save();c.translate(p.x+p.w/2,p.y+p.h/2);c.rotate(-.025);
     slip(c,-p.w/2,-18,p.w,36);

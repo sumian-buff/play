@@ -125,7 +125,7 @@
       hints: {priority:['towerPrint','boatPrint','cap','ball']}
     }
   ];
-  const hintDefaults={failures:3,idleMs:25000,adMs:1000,adMessageMs:2200,priority:[],
+  const hintDefaults={failures:8,idleMs:90000,adMs:1000,adMessageMs:2200,priority:[],
     adLabel:'看广告，帮我摆一件',adMessage:'（试玩版：这里会播一段广告）'};
   for (const level of levels) {
     if(!level.stars)level.stars=stars;

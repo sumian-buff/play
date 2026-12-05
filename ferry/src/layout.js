@@ -27,12 +27,14 @@
       const parcels=state.pieces.filter(p=>p.mailed).map((p,i)=>({
         id:p.id,x:23+i%3*115,y:bag.y+31+Math.floor(i/3)*32,w:112,h:30
       }));
+      const zip={x:13,y:height-56,w:213,h:46};
       return {bag,frame,board,inner,tiles,parcels,maxScroll,bagScroll,bagCell,
         bagRail:{x:bag.x+13,y:bag.y+bag.h-25,w:inner.w,h:23},
         clueButton:{x:246,y:height<720?51:68,w:130,h:40},
         selector:{x:14,y:5,w:66,h:33},post:{x:240,y:height-56,w:137,h:46},
         levels:menu?[0,1,2,3].map(i=>({x:14+i*43,y:40,w:40,h:36})):[],
-        reset:{x:281,y:6,w:97,h:34},zip:{x:13,y:height-56,w:213,h:46}};
+        reset:{x:281,y:6,w:97,h:34},zip,
+        zipTrack:{start:zip.x+25,end:zip.x+zip.w-24,y:zip.y+31,teeth:24}};
     }
     const bag={x:16,y:height-222,w:358,h:151};
     const stage={x:16,y:177,w:358,h:bag.y-215};

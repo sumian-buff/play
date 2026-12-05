@@ -22,9 +22,10 @@
         if(audio && !mini){audio.muted=true;audio.play()?.catch(()=>{});audio.pause();audio.muted=false;}
       }catch { /* Audio is optional. */ }
     }
-    function playClip(name) {
+    function playClip(name,volume=1) {
       try {
         const audio=clip(name);if(!audio)return;
+        audio.volume=volume;
         if(mini){audio.stop();audio.play();}
         else {audio.currentTime=0;audio.play()?.catch(()=>{});}
       } catch { /* A muted device still gets the visual feedback. */ }
@@ -62,7 +63,8 @@
         else window.localStorage.setItem(key,JSON.stringify(keys));
       } catch { /* Keep discoveries in memory when storage is unavailable. */ }
     }
-    const app=play.create({click:()=>sound.play('latch'),drop:()=>sound.play('drop'),finish:()=>sound.play('finish'),vibrate,discoveries,remember});
+    const app=play.create({click:()=>sound.play('latch'),drop:()=>sound.play('drop'),finish:()=>sound.play('finish'),
+      zipTick:()=>{sound.play('drop',.35);vibrate();},vibrate,discoveries,remember});
     let scale,left,top,ratio,active=null,dirty=true;
     loadArt(mini,app,()=>{dirty=true;});
     function resize() {
@@ -115,12 +117,12 @@
     }
     let lastAnimated=false;
     function frame() {
-      const clueChanged=app.tick();
+      const changed=app.tick();
       const time=app.now(),animated=app.gesture?.mode==='drag'||!!app.message||!!app.clue.landing||
         (app.flash!==null && time-app.flash<750) || (app.shake && time-app.shake.at<240) ||
         (app.state.level.art && !app.state.zipped && time-app.lastInput>=15000 && time-app.lastInput<16600) ||
         (app.zipAt!==null && !app.finishPlayed);
-      if(dirty||clueChanged||animated||lastAnimated){
+      if(dirty||changed||animated||lastAnimated){
         ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#f6f2e8';ctx.fillRect(0,0,canvas.width,canvas.height);
         ctx.setTransform(scale*ratio,0,0,scale*ratio,left*ratio,top*ratio);
         view.draw(ctx,app);dirty=false;
