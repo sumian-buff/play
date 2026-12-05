@@ -10,17 +10,74 @@
     function open(index) {
       Object.assign(app,{index,state:rules.create(data.levels[index]),gesture:null,preview:null,
         message:null,shake:null,flash:null,zipAt:null,finishPlayed:false,menu:false,parcelsOpen:false,
-        lastInput:now(),scroll:0,lastFrame:now()});
+        lastInput:now(),scroll:0,lastFrame:now(),
+        clue:{failures:0,lastProgress:now(),pose:null,offered:false,adAt:null,landing:null,whole:false}});
     }
     function ui() { return L.layout(app.state,app.height,app.scroll,app.menu); }
     function hint(text,span=T.nameHold,product=null,target=null) { app.message={text,until:now()+span,product,target}; }
-    function feedback(before) {
+    function unfinished() {
+      return !app.state.zipped && app.state.pieces.some(p=>p.x===null && !p.mailed);
+    }
+    function needsPose([type,x,y,turn]) {
+      const {pieces,level}=app.state;
+      return rules.planProduct(app.state,type) && !pieces.some(p=>p.type===type && p.x===x && p.y===y &&
+        (p.turn===turn || (!level.art &&
+          rules.shape(type,p.turn).rows.join()===rules.shape(type,turn).rows.join())));
+    }
+    function nextPose() {
+      const {finish,hints}=app.state.level;
+      const order=[...hints.priority,...finish.map(([type])=>type)];
+      return [...new Set(order)].map(type=>finish.find(row=>row[0]===type)).find(pose=>pose && needsPose(pose));
+    }
+    function learnRecipes(recipes) {
+      if(!recipes.length)return;
+      for(const r of recipes)app.known.add(recipeKey(r));
+      remember([...app.known]);
+    }
+    function updateClue(time,allowOffer=true) {
+      const {clue,state}=app,config=state.level.hints;
+      if (clue.landing) {
+        if(time-clue.landing.at<T.assistedDrop)return false;
+        const {before}=clue.landing;
+        clue.landing=null;
+        drop();
+        feedback(before,true);
+        return true;
+      }
+      if (!config || !unfinished()) return false;
+      if (clue.adAt!==null && time>=clue.adAt) {
+        clue.adAt=null;
+        const pose=nextPose(),before=rules.progress(state);
+        const placed=pose && rules.placeAnswer(state,pose);
+        hint(config.adMessage,config.adMessageMs);
+        if(placed){
+          learnRecipes(placed.recipes);
+          if(clue.pose && (!unfinished() || !needsPose(clue.pose)))clue.pose=null;
+          Object.assign(clue,{landing:{id:placed.piece.id,at:time,before},failures:0,lastProgress:time});
+          app.scroll=ui().bagScroll;
+        }
+        return true;
+      }
+      const stalled=time-clue.lastProgress>=config.idleMs;
+      if (!allowOffer || clue.pose || clue.whole || (clue.failures<config.failures && !stalled))return false;
+      clue.lastProgress=time;
+      const pose=nextPose();
+      if(!pose)return false;
+      Object.assign(clue,{pose,offered:true,failures:0});
+      return true;
+    }
+    function clueButtonVisible() {
+      return app.clue.offered && !app.clue.whole && unfinished() && !app.menu && !app.parcelsOpen &&
+        Boolean(app.clue.adAt!==null || app.clue.landing || nextPose());
+    }
+    function feedback(before,keepMessage=false) {
       const after=rules.progress(app.state);
       const full=progress=>app.state.level.postage ? progress.all : progress.used===progress.capacity;
       if (full(after) && !full(before)) {
-        if(app.state.level.postage && !app.message?.product)app.message=null;
+        if(app.state.level.postage && !keepMessage && !app.message?.product)app.message=null;
         app.flash=now(); click(); vibrate();
       } else if(app.state.level.postage && !after.all)app.flash=null;
+      app.scroll=ui().bagScroll;
     }
     function preview() {
       const g=app.gesture,u=ui(),p=g.p,b=u.board,raw=L.rawPose(p,b,g.x,g.y);
@@ -37,7 +94,13 @@
       if (bag) return {kind:'bag',raw};
       const zone={x:u.frame.x-8,y:u.frame.y-8,w:u.frame.w+16,h:u.frame.h+16};
       if (!L.inRect(zone,g.x,g.y-L.lift)) return {kind:'outside',raw};
-      const dest=rules.snap(app.state,p,raw.x,raw.y);
+      const pose=app.clue.pose;
+      const precise=Math.hypot(raw.x-Math.round(raw.x),raw.y-Math.round(raw.y))<=.00001;
+      let dest;
+      if (!precise && pose?.[0]===p.type && pose[3]===p.turn && Math.hypot(raw.x-pose[1],raw.y-pose[2])<=2 &&
+          rules.fits(rules.freeMap(app.state,p.id),rules.shape(p.type,p.turn,p.art),pose[1],pose[2])) {
+        dest={x:pose[1],y:pose[2]};
+      } else dest=rules.snap(app.state,p,raw.x,raw.y);
       return {kind:dest?'valid':'invalid',raw,dest:dest || {x:Math.round(raw.x),y:Math.round(raw.y)}};
     }
     function tick() {
@@ -48,11 +111,12 @@
         app.finishPlayed=true; finish();
       }
       const g=app.gesture;
-      if (g?.mode!=='drag') return;
+      const changed=updateClue(time,!g);
+      if (g?.mode!=='drag') return changed;
       const u=ui();
       if (u.maxScroll && L.inRect(u.bag,g.x,g.y)) {
         const edge=g.x<u.inner.x+16 ? -1 : g.x>u.inner.x+u.inner.w-16 ? 1 : 0;
-        const next=Math.max(0,Math.min(u.maxScroll,app.scroll+edge*elapsed*0.25));
+        const next=Math.max(0,Math.min(u.maxScroll,u.bagScroll+edge*elapsed*0.38));
         if (next!==app.scroll) { app.scroll=next; app.preview=preview(); }
       }
     }
@@ -61,6 +125,7 @@
       if (!progress.all) return hint('纸袋里还有东西');
       app.state.zipped=true;
       app.message=null;
+      Object.assign(app.clue,{pose:null,whole:false,adAt:null,landing:null});
       const g=app.gesture,travel=Math.max(0,Math.min(.95,(g.x-g.sx)/(ui().zip.w-40)));
       app.zipAt=now()-travel*zipDuration();
     }
@@ -71,6 +136,7 @@
       if(u.selector && L.inRect(u.selector,x,y)){app.menu=!app.menu;app.parcelsOpen=false;return;}
       if(app.menu){app.menu=false;return;}
       if (L.inRect(u.reset,x,y)) { open(app.index); return; }
+      if(app.clue.adAt!==null || app.clue.landing)return;
       if(!app.state.zipped && u.post && L.inRect(u.post,x,y)){
         app.parcelsOpen=u.parcels.length>0 && !app.parcelsOpen;
         if(!u.parcels.length)hint('拖到邮戳寄回家',1000);
@@ -81,13 +147,18 @@
         if(tile){
           const before=rules.progress(app.state);
           rules.mail(app.state,app.state.pieces.find(p=>p.id===tile.id),false);
+          app.clue.lastProgress=now();
           feedback(before);
         }
         app.parcelsOpen=false;return;
       }
+      if (L.inRect(u.clueButton,x,y) && clueButtonVisible()) {
+        app.gesture={mode:'ad',sx:x,sy:y,x,y};
+        return;
+      }
       if (app.message?.product) {
         app.message=null;
-        if(!u.post || !L.inRect(u.zip,x,y) || !rules.progress(app.state).all)return;
+        if(!u.post)return;
       }
       if (app.state.level.art && app.zipAt!==null && !app.finishPlayed) return;
       if (L.inRect(u.zip,x,y)) {
@@ -99,7 +170,7 @@
       if (app.state.zipped) return;
       const p=L.at(app.state,u,x,y);
       if (p) app.gesture={mode:'press',p,sx:x,sy:y,x,y};
-      else if (L.inRect(u.bag,x,y)) app.gesture={mode:'scroll',sx:x,x,y,initial:app.scroll};
+      else if (L.inRect(u.bag,x,y)) app.gesture={mode:'scroll',sx:x,x,y,initial:u.bagScroll};
     }
     function move(x,y) {
       const g=app.gesture;
@@ -116,21 +187,33 @@
       move(x,y);
       const g=app.gesture;
       if (!g) return;
-      const p=g.p, before=rules.progress(app.state), v=app.preview;
+      const p=g.p, before=rules.progress(app.state), v=app.preview,clue=app.clue;
+      let advanced=false;
       if (g.mode==='press' && !rules.turnPiece(app.state,p)) {
-        app.shake={id:p.id,at:now()}; hint('转不过去，碰到边了',650);
+        app.shake={id:p.id,at:now()}; hint('转不过去，碰到边了',650);clue.failures++;
       } else if (g.mode==='drag') {
         if (v.kind==='merge') {
           const target=app.state.pieces.find(t=>t.id===v.target);
           const r=rules.merge(app.state,p,target);
-          app.known.add(recipeKey(r)); remember([...app.known]);
+          learnRecipes([r]);
           hint(data.items[r.product][0],T.nameHold,r.product,target.id);
-        } else if (v.kind==='valid') { if(rules.place(app.state,p,v.dest.x,v.dest.y)) drop(); }
+          advanced=true;
+        } else if (v.kind==='valid') {
+          advanced=p.x===null;
+          if(rules.place(app.state,p,v.dest.x,v.dest.y)) drop();
+        }
         else if (v.kind==='post') {rules.mail(app.state,p);hint('已寄回家 · 点邮戳取回',900);}
-        else if (v.kind==='bag') { p.x=null; p.y=null; }
-        else if (v.kind==='invalid') hint('这里放不下',600);
+        else if (v.kind==='bag' && p.x!==null) { p.x=null; p.y=null;clue.failures++; }
+        else if (v.kind==='invalid') {hint('这里放不下',600);clue.failures++;}
       } else if (g.mode==='zip' && L.inRect(ui().zip,x,y)) closeBag();
+      else if (g.mode==='ad' && L.inRect(ui().clueButton,x,y))clue.adAt=now()+app.state.level.hints.adMs;
       app.gesture=null; app.preview=null;
+      if(clue.pose && !needsPose(clue.pose)){
+        clue.pose=null;advanced=true;
+      }
+      if(advanced)Object.assign(clue,{failures:0,lastProgress:now()});
+      if(!unfinished())Object.assign(clue,{pose:null,whole:false,adAt:null,failures:0,lastProgress:now()});
+      updateClue(now());
       feedback(before);
     }
     function input(kind,x,y) {
@@ -147,7 +230,7 @@
       if(!['camera','film'].every(type=>app.state.pieces.some(item=>item.type===type && !item.mailed)))return 0;
       return 12*Math.sin(Math.PI*(elapsed-15000)/1600)**2;
     }
-    Object.assign(app,{ui,input,tick,open,now,idleGlow});
+    Object.assign(app,{ui,input,tick,open,now,idleGlow,clueButtonVisible});
     open(3);
     return app;
   }

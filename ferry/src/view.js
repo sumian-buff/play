@@ -201,10 +201,13 @@
       if(glow){c.shadowColor='#f3be49';c.shadowBlur=15;}
       else if(p.art){c.shadowColor='rgba(6,18,14,.74)';c.shadowBlur=2.4;c.shadowOffsetY=1.6;}
       if(p.art && app.idleGlow(p)){c.shadowColor='#ffe398';c.shadowBlur=app.idleGlow(p);c.shadowOffsetY=0;}
-      piece(c,p,b.x+p.x*b.cell+shake(app,p.id),b.y+p.y*b.cell,b.cell,
+      const landing=app.clue.landing;
+      const lift=landing?.id===p.id ? 14*(1-Math.min(1,(app.now()-landing.at)/T.assistedDrop))**3 : 0;
+      piece(c,p,b.x+p.x*b.cell+shake(app,p.id),b.y+p.y*b.cell-lift,b.cell,
         {images:app.images,edge:glow?'#ba851e':undefined,width:glow?4:1.25});
       c.restore();
     }
+    clues(c,app,b);
     if(v?.dest){
       const good=v.kind==='valid';
       piece(c,g.p,b.x+v.dest.x*b.cell,b.y+v.dest.y*b.cell,b.cell,{
@@ -214,6 +217,28 @@
       c.save();c.translate(b.x,b.y);c.scale(b.cell,b.cell);path(c,app.state.level.box);
       if(!app.state.level.art){c.fillStyle='rgba(255,243,169,'+(.48*(1-dt/750))+')';c.fill();}
       c.strokeStyle='rgba(255,252,212,'+(1-dt/750)+')';c.lineWidth=5/b.cell;c.stroke();c.restore();
+    }
+  }
+  function clues(c,app,b) {
+    const {pose,whole}=app.clue,level=app.state.level;
+    if(!pose && !whole)return;
+    const gold=level.art?'#ffe3a9':'#755438';
+    for(const [type,x,y,turn] of whole ? level.finish : [pose]){
+      const piecePose={type,turn,art:level.art},s=rules.shape(type,turn,level.art);
+      if(!whole && level.art){
+        c.save();c.globalAlpha=.43;
+        piece(c,piecePose,b.x+x*b.cell,b.y+y*b.cell,b.cell,{images:app.images});
+        c.restore();
+      }
+      c.save();c.translate(b.x+x*b.cell,b.y+y*b.cell);c.scale(b.cell,b.cell);
+      path(c,s.rows);
+      if(!whole){
+        c.fillStyle=level.art?'rgba(250,224,158,.18)':'rgba(164,114,58,.22)';c.fill();
+      } else c.setLineDash([4/b.cell,3/b.cell]);
+      c.strokeStyle=level.art?'rgba(20,29,21,.72)':'rgba(255,251,229,.88)';
+      c.lineWidth=(whole?3.4:3.8)/b.cell;c.stroke();
+      c.strokeStyle=gold;c.lineWidth=(whole?1.6:1.9)/b.cell;c.stroke();
+      c.restore();
     }
   }
   function bag(c,app,u) {
@@ -250,21 +275,29 @@
     box(c,31+time*31,z.y+15,8,16,3,color);
     const next=app.index===data.levels.length-1?'再玩一轮':'下一关';
     label(c,closed?'已装箱  '+ '★'.repeat(progress.stars)+'    '+next+' ›':'拉上拉链',205,z.y+23,16,color,'center',650);
+    if(app.clueButtonVisible()){
+      const b=u.clueButton,text=app.state.level.hints.adLabel.split('，');
+      box(c,b.x,b.y,b.w,b.h,8,'#f0ddad','#94724c');
+      if(app.clue.adAt!==null || app.clue.landing)
+        label(c,app.clue.landing?'正在摆放…':'正在打开…',b.x+b.w/2,b.y+20,13,ink,'center');
+      else {
+        label(c,text[0]+'，',b.x+b.w/2,b.y+12,13,ink,'center');
+        label(c,text[1],b.x+b.w/2,b.y+27,13,ink,'center');
+      }
+    }
   }
   function overlay(c,app,u) {
     const g=app.gesture,v=app.preview,b=u.board;
-    if(g?.mode==='drag' && v){
-      const anchor=layout.anchor(g.p),s=rules.shape(g.p.type,g.p.turn,g.p.art);
-      const blend=Math.min(1,Math.max(0,(u.bag.y-g.y)/28));
-      const small=Math.min(52/s.w,35/s.h),scale=small+(b.cell-small)*blend;
+    if(g?.mode==='drag' || (g?.mode==='press' && g.p.x===null)){
+      const anchor=layout.anchor(g.p),scale=b.cell;
       const tipY=g.y-layout.lift;
       line(c,[[g.x,tipY],[g.x,g.y-5]],'rgba(47,70,65,.40)',1.5);
-      c.save();c.globalAlpha=v.dest ? (g.p.art ? .72 : .25) : .88;
+      c.save();c.globalAlpha=v?.dest ? (g.p.art ? .72 : .25) : .93;
       if(g.p.art){c.shadowColor='rgba(63,39,23,.5)';c.shadowBlur=7;c.shadowOffsetY=4;}
       piece(c,g.p,g.x-anchor.x*scale,tipY-anchor.y*scale,scale,{images:app.images});
       c.restore();
       disk(c,g.x,tipY,2.6,'#fff7df');
-      if(v.kind==='merge'){
+      if(v?.kind==='merge'){
         const cx=Math.max(28,Math.min(362,g.x+25)),cy=Math.max(38,Math.min(app.height-30,g.y-62));
         disk(c,cx,cy,21,'#ae8739');disk(c,cx,cy,18.5,'#fff5cf');
         if(v.known)mini(c,{type:v.product,turn:0,art:g.p.art},cx,cy,27,24,{images:app.images});
@@ -273,19 +306,19 @@
     }
     if(app.message){
       if(app.state.level.art){ferry.note(c,app,u,mini);return;}
-      const {text,product}=app.message,y=u.bag.y-47;
-      const width=product?182:157;
+      const {text,product}=app.message;
+      const y=u.bag.y-(text===app.state.level.hints.adMessage?23:47);
+      const width=product?182:Math.max(157,[...text].length*14+28);
       box(c,195-width/2,y-18,width,36,14,'#2c4847');
       if(product)mini(c,{type:product,turn:0},130,y,30,23);
       label(c,text,product?207:195,y,14,paper,'center',650);
     }
   }
   function draw(c,app) {
-    app.tick();
     const u=app.ui(),progress=rules.progress(app.state);
     c.save();c.lineJoin='round';c.lineCap='round';c.lineWidth=1;
     if(app.state.level.art){
-      if(app.artReady){ferry.draw(c,app,u,progress,{contents,mini,reveal,shake});overlay(c,app,u);}
+      if(app.artReady){ferry.draw(c,app,u,progress,{contents,piece,mini,reveal,shake});overlay(c,app,u);}
       else label(c,app.artError?'行李插画未能打开':'正在打开行李箱…',195,app.height/2,18,ink,'center');
     } else {
       c.fillStyle=paper;c.fillRect(0,0,390,app.height);

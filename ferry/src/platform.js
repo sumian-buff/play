@@ -115,11 +115,12 @@
     }
     let lastAnimated=false;
     function frame() {
-      const time=app.now(),animated=app.gesture?.mode==='drag'||!!app.message||
+      const clueChanged=app.tick();
+      const time=app.now(),animated=app.gesture?.mode==='drag'||!!app.message||!!app.clue.landing||
         (app.flash!==null && time-app.flash<750) || (app.shake && time-app.shake.at<240) ||
         (app.state.level.art && !app.state.zipped && time-app.lastInput>=15000 && time-app.lastInput<16600) ||
         (app.zipAt!==null && !app.finishPlayed);
-      if(dirty||animated||lastAnimated){
+      if(dirty||clueChanged||animated||lastAnimated){
         ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#f6f2e8';ctx.fillRect(0,0,canvas.width,canvas.height);
         ctx.setTransform(scale*ratio,0,0,scale*ratio,left*ratio,top*ratio);
         view.draw(ctx,app);dirty=false;

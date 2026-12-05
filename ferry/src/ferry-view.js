@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   const data=typeof module==='object' ? require('./data') : globalThis.GridData;
+  const rules=typeof module==='object' ? require('./rules') : globalThis.GridRules;
   const timing=typeof module==='object' ? require('./timing') : globalThis.GridTiming;
   const glyphs="晴湾装箱末班渡轮精重本关正在打开行李卷拍下塔与船，收好明信片再捏个饭团。纸袋轻点旋转拖到一起合成胶相机灯模型彩照邮册纪念米紫苏小银鱼肉渔夫帽旅眼罩还空着严丝缝拉上链已玩留影这里放不有东西过去碰边了手记完往带走的·％%0123456789★？?／/ 选要把风景和路吃都塞进吧寄回家取入件每少星戳击领海港折图没扣紧锁定可盖子";
   const atlasRows=Math.ceil(glyphs.length/16);
@@ -19,6 +20,10 @@
       if(i>=0 && ch!==' ') {
         const row=Math.floor(i/16)+(light?atlasRows:0);
         c.drawImage(app.images.lettering,(i%16)*56,row*56,56,56,cursor+(step-size)/2,y-size/2,size,size);
+      } else if(ch!==' '){
+        c.save();c.font=size+'px KaiTi, "Kaiti SC", STKaiti, serif';
+        c.fillStyle=light?'#fff2d7':'#594430';c.textAlign='center';c.textBaseline='middle';
+        c.fillText(ch,cursor+step/2,y);c.restore();
       }
       cursor+=step;
     }
@@ -48,6 +53,18 @@
     ink(c,app,'晴湾装箱',22,h*.26,compact?12:14);
     ink(c,app,app.state.level.name,18,h*.66,compact?24:29);
     c.restore();
+    if(app.clueButtonVisible()){
+      const b=u.clueButton,label=app.state.level.hints.adLabel.split('，');
+      c.save();c.translate(b.x+b.w/2,b.y+b.h/2);c.rotate(.025);
+      slip(c,-b.w/2,-b.h/2,b.w,b.h);
+      if(app.clue.adAt!==null || app.clue.landing)
+        ink(c,app,app.clue.landing?'正在摆放':'正在打开',0,0,15,'center');
+      else {
+        ink(c,app,label[0]+'，',0,-8,14,'center');
+        ink(c,app,label[1],0,8,14,'center');
+      }
+      c.restore();
+    }
     const labelY=compact?100:125;
     slip(c,14,labelY,362,23);ink(c,app,app.state.level.hint,21,labelY+12,13);
     for(const [i,b] of u.levels.entries()) {
@@ -110,7 +127,7 @@
     if(dt<350)c.translate(Math.sin(dt/21)*3*(1-dt/350),Math.sin(dt/31)*(1-dt/350));
     lining(c,app.images.case,b,f,app.state.level.hardware,app.state.level.cornerRadius);
     v.contents(c,app,u,Infinity);
-    if(progress.all){
+    if(progress.all && !app.clue.landing){
       straps(c,b,dt);
       if(dt<680){
         c.save();c.globalAlpha=Math.max(0,1-dt/680);
@@ -178,8 +195,11 @@
     }
     slip(c,b.x+b.w-185,b.y+5,170,21);
     ink(c,app,'轻点旋转 · 拖到一起合成',b.x+b.w-25,b.y+16,12,'right');
-    if(u.tiles.some(tile=>[6,7,8].includes(tile.id))){
-      const x=u.inner.x+u.inner.w*.45,y=u.inner.y+u.inner.h*.60,w=u.inner.w*.55,h=u.inner.h*.40;
+    c.save();c.beginPath();c.rect(u.inner.x,u.inner.y,u.inner.w,u.inner.h);c.clip();
+    const picnic=u.tiles.filter(tile=>[6,7,8].includes(tile.id));
+    if(picnic.length){
+      const x=picnic[0].x+2,y=u.inner.y+10,last=picnic[picnic.length-1];
+      const w=last.x+last.w-2-x,h=u.inner.h-27;
       c.save();rounded(c,x,y,w,h,3);c.fillStyle='#e6d9bc';c.fill();c.clip();
       c.strokeStyle='rgba(118,129,105,.29)';c.lineWidth=1.3;c.beginPath();
       for(let i=x+3;i<x+w;i+=7){c.moveTo(i,y);c.lineTo(i,y+h);}
@@ -188,20 +208,35 @@
     }
     for(const tile of u.tiles){
       const p=app.state.pieces.find(piece=>piece.id===tile.id),glow=app.preview?.target===p.id;
-      const x=tile.x+tile.w/2+v.shake(app,p.id),cy=tile.y+(tile.h-14)/2;
+      const x=tile.x+tile.w/2+v.shake(app,p.id),cy=tile.y+(tile.h-16)/2;
+      const s=rules.shape(p.type,p.turn,p.art),scale=u.bagCell;
       c.save();
-      if(app.gesture?.mode==='drag' && app.gesture.p===p)c.globalAlpha=.28;
+      if(app.gesture?.p===p)c.globalAlpha=.28;
       v.reveal(c,app,p.id,x,cy);
       c.shadowColor=glow?'#ffe29b':'rgba(61,34,19,.48)';c.shadowBlur=glow?12:2;c.shadowOffsetY=glow?0:1;
       const pulse=app.idleGlow(p);
       if(pulse){c.shadowColor='#ffe398';c.shadowBlur=pulse;}
-      const model=['lighthouse','boat'].includes(p.type);
-      v.mini(c,p,x,cy,tile.w-(model?2:8),tile.h-(model?12:15),{images:app.images});c.restore();
-      ink(c,app,data.items[p.type][0],x,tile.y+tile.h-8,13.5,'center');
+      v.piece(c,p,x-s.w*scale/2,cy-s.h*scale/2,scale,{images:app.images});c.restore();
+      ink(c,app,data.items[p.type][0],x,tile.y+tile.h-8,12.5,'center');
+    }
+    c.restore();
+    if(u.maxScroll){
+      const rail=u.bagRail,y=rail.y+rail.h/2,x=rail.x+rail.w*.28,w=rail.w*.44;
+      ink(c,app,'‹ 左右滑动 ›',x-10,y,11,'right');
+      rounded(c,x,y-2,w,4,2);c.fillStyle='#d9bb91';c.fill();
+      const thumb=w*u.inner.w/(u.inner.w+u.maxScroll);
+      rounded(c,x+(w-thumb)*u.bagScroll/u.maxScroll,y-2,thumb,4,2);
+      c.fillStyle='#96724c';c.fill();
     }
   }
   function note(c,app,u,mini) {
     const msg=app.message,cy=Math.min(u.frame.y+u.frame.h-12,u.bag.y-45);
+    if(msg.text===app.state.level.hints.adMessage){
+      const width=[...msg.text].length*15+24;
+      slip(c,(390-width)/2,u.bag.y-35,width,26);
+      ink(c,app,msg.text,195,u.bag.y-22,15,'center');
+      return;
+    }
     const t=msg.product?Math.min(1,(app.now()+timing.nameHold-msg.until)/timing.merge):1;
     c.save();c.translate(195,cy+5*(1-t));c.rotate(-.045);
     c.drawImage(app.images['reset-tag'],-100,-23,200,46);

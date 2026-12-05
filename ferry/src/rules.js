@@ -136,6 +136,43 @@
     }
     return r;
   }
+  function planProduct(state,type) {
+    const ready=state.pieces.find(p=>p.type===type && !p.mailed);
+    if(ready)return {id:ready.id,steps:[]};
+    for(const r of data.recipes){
+      if(r.product!==type)continue;
+      const source=planProduct(state,r.source),target=planProduct(state,r.target);
+      if(source && target)return {id:target.id,steps:[...source.steps,...target.steps,[source.id,target.id]]};
+    }
+    return null;
+  }
+  function placeAnswer(state,[type,x,y,turn]) {
+    const {level}=state,footprint=shape(type,turn,level.art);
+    if(state.zipped || !fits(level.box,footprint,x,y))return null;
+    const plan=planProduct(state,type);
+    if(!plan)return null;
+    // Check the entire recipe and placement before changing live pieces.
+    const originals=new Map(state.pieces.map(p=>[p.id,p]));
+    const draft={...state,pieces:state.pieces.map(p=>({...p}))},recipes=[];
+    for(const [from,to] of plan.steps){
+      const source=draft.pieces.find(p=>p.id===from),target=draft.pieces.find(p=>p.id===to);
+      if(!source || !target)return null;
+      const r=merge(draft,source,target);
+      if(!r)return null;
+      recipes.push(r);
+    }
+    const piece=draft.pieces.find(p=>p.id===plan.id);
+    if(piece?.type!==type)return null;
+    for(const other of draft.pieces){
+      if(other!==piece && other.x!==null && !fits(freeMap({level,pieces:[other]}),footprint,x,y)){
+        other.x=other.y=null;
+      }
+    }
+    if(!place(draft,piece,x,y,turn))return null;
+    const updated=draft.pieces.map(p=>Object.assign(originals.get(p.id),p));
+    state.pieces.splice(0,state.pieces.length,...updated);
+    return {piece:originals.get(piece.id),recipes};
+  }
   function mail(state,p,send=true) {
     if (!state.level.postage || state.zipped || !state.pieces.includes(p) || Boolean(p.mailed)===send)return false;
     if(!send && !state.level.postage.canRecallBeforeZip)return false;
@@ -159,7 +196,7 @@
     const all=packed.length===state.pieces.length;
     return {capacity, used, all, stars:all ? (used===capacity ? state.level.stars.completelyFilled : state.level.stars.allInside) : 0};
   }
-  const api={create,rotate,shape,inside,covers,freeMap,fits,place,turnPiece,snap,snapRadius,recipe,merge,mail,progress};
+  const api={create,rotate,shape,inside,covers,freeMap,fits,place,turnPiece,snap,snapRadius,recipe,merge,planProduct,placeAnswer,mail,progress};
   if (typeof module==='object') module.exports=api;
   else globalThis.GridRules=api;
 })();

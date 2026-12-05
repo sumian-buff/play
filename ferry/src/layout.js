@@ -11,19 +11,25 @@
       const cell=Math.min(340/w,(bag.y-63-stageTop)/h);
       const board={x:(390-w*cell)/2,y:bag.y-53-h*cell,w:w*cell,h:h*cell,cell};
       const frame={x:board.x-15,y:board.y-13,w:board.w+30,h:board.h+26};
-      const inner={x:bag.x+13,y:bag.y+27,w:bag.w-26,h:bag.h-37};
-      // Two tall models, a camera kit, paper souvenirs and a separate picnic cloth.
-      const spots=[[0,0,.17,.35],[.17,.015,.26,.35],[.45,0,.22,.59],[.67,0,.33,.59],
-        [0,.38,.20,.30],[.20,.38,.24,.30],[.46,.61,.17,.39],[.635,.63,.16,.36],
-        [.80,.62,.20,.37],[0,.69,.21,.31],[.22,.69,.22,.31]];
+      const inner={x:bag.x+13,y:bag.y+27,w:bag.w-26,h:bag.h-52};
+      const bagCell=cell*.40;
+      let stripWidth=0;
       const tiles=state.pieces.filter(p=>p.x===null && !p.mailed).map(p=>{
-        const [x,y,w,h]=spots[p.id];
-        return {id:p.id,x:inner.x+x*inner.w,y:inner.y+y*inner.h,w:w*inner.w,h:h*inner.h};
+        const {w,h}=rules.shape(p.type,0,p.art);
+        const width=Math.max(80,Math.max(w,h)*bagCell+12);
+        const tile={id:p.id,x:inner.x+stripWidth,y:inner.y,w:width,h:inner.h};
+        stripWidth+=width;
+        return tile;
       });
+      const maxScroll=Math.max(0,stripWidth-inner.w);
+      const bagScroll=Math.min(scroll,maxScroll);
+      for(const tile of tiles)tile.x+=(Math.max(0,inner.w-stripWidth)/2)-bagScroll;
       const parcels=state.pieces.filter(p=>p.mailed).map((p,i)=>({
         id:p.id,x:23+i%3*115,y:bag.y+31+Math.floor(i/3)*32,w:112,h:30
       }));
-      return {bag,frame,board,inner,tiles,parcels,maxScroll:0,
+      return {bag,frame,board,inner,tiles,parcels,maxScroll,bagScroll,bagCell,
+        bagRail:{x:bag.x+13,y:bag.y+bag.h-25,w:inner.w,h:23},
+        clueButton:{x:246,y:height<720?51:68,w:130,h:40},
         selector:{x:14,y:5,w:66,h:33},post:{x:240,y:height-56,w:137,h:46},
         levels:menu?[0,1,2,3].map(i=>({x:14+i*43,y:40,w:40,h:36})):[],
         reset:{x:281,y:6,w:97,h:34},zip:{x:13,y:height-56,w:213,h:46}};
@@ -42,7 +48,8 @@
     const tiles=state.pieces.filter(p=>p.x===null).map(p=>({
       id:p.id,x:inner.x+offset+Math.floor(p.id/2)*slot,y:inner.y+p.id%2*52,w:slot,h:52
     }));
-    return {bag,frame,board,inner,tiles,maxScroll,slot,
+    return {bag,frame,board,inner,tiles,maxScroll,slot,bagScroll:Math.min(scroll,maxScroll),
+      clueButton:{x:239,y:88,w:135,h:40},
       levels:[0,1,2,3].map(i=>({x:16+i*47,y:42,w:43,h:37})),
       reset:{x:280,y:42,w:94,h:37},zip:{x:16,y:height-59,w:358,h:46}};
   }

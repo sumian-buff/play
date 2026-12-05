@@ -99,29 +99,38 @@
       name: '海边的午餐', hint: '鱼、米饭和紫苏能捏成饭团。轻点长筷，让它横过来。',
       box: solid(14, 8),
       finish: [['shell',0,0,0], ['ball',3,0,0], ['citrus',8,0,0], ['sticks',0,6,1]],
-      bag: ['rice','fish','shiso','shell','citrus','sticks'], steps: [[1,0],[2,0]]
+      bag: ['rice','fish','shiso','shell','citrus','sticks'], steps: [[1,0],[2,0]],
+      hints: {priority:['ball','sticks']}
     }, {
       name: '带走一道塔影', hint: '把胶卷拖给相机，再把相机拖到灯塔上。纸袋里也能拍。',
       box: [...Array(2).fill('############..'), ...solid(14,6), ...Array(2).fill('............##')],
       finish: [['cloth',0,0,0], ['loaded',0,2,0], ['guide',8,0,0], ['towerPrint',12,2,1]],
-      bag: ['film','camera','lighthouse','cloth','guide'], steps: [[0,1],[1,2]]
+      bag: ['film','camera','lighthouse','cloth','guide'], steps: [[0,1],[1,2]],
+      hints: {priority:['towerPrint','loaded']}
     }, {
       name: '转角的小箱', hint: '紫苏饭还可以加鱼。顺着箱壁的凸角，把颈枕和帽檐扣在一起。',
       box: ['..############..','.##############.','################','..##############',
         '..##############', ...solid(16,6), '##############..'],
       finish: [['pillow',0,0,0], ['kerchief',8,0,0], ['cap',8,3,0],
         ['pouch',8,7,0], ['ball',0,6,0]],
-      bag: ['shisoRice','fish','pillow','kerchief','cap','pouch'], steps: [[1,0]]
+      bag: ['shisoRice','fish','pillow','kerchief','cap','pouch'], steps: [[1,0]],
+      hints: {priority:['ball','pillow']}
     }, {
       name: '末班渡轮', hint: '末班船要开了，把晴湾的风景和路上吃的都塞进箱子吧。',
       art: 'ferry', box: openCase(), hardware, cornerRadius, finish: ferry.finish,
       bag: ['film','camera','lighthouse','boat','card','album','rice','shiso','fish','cap','map'],
       example: {id:10,x:6,y:6},
       stars: {allInside:3,perParcel:1,minimum:1}, postage: {canRecallBeforeZip:true},
-      steps: [[0,1],[1,2],[1,3],[4,5],[7,6],[8,6]]
+      steps: [[0,1],[1,2],[1,3],[4,5],[7,6],[8,6]],
+      hints: {priority:['towerPrint','boatPrint','cap','ball']}
     }
   ];
-  for (const level of levels) if(!level.stars)level.stars=stars;
+  const hintDefaults={failures:3,idleMs:25000,adMs:1000,adMessageMs:2200,priority:[],
+    adLabel:'看广告，帮我摆一件',adMessage:'（试玩版：这里会播一段广告）'};
+  for (const level of levels) {
+    if(!level.stars)level.stars=stars;
+    level.hints={...hintDefaults,...level.hints};
+  }
   const api = { shapes, items, recipes, levels, ferry, subdivision: 4 };
   if (typeof module === 'object') module.exports = api;
   else globalThis.GridData = api;
