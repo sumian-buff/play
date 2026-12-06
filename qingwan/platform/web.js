@@ -50,7 +50,7 @@ const game = mount(canvas,{
   canvas.dataset.phase = state.phase;
   let label       ;
   if (state.phase==='story') label=state.panel===undefined ? '剧情 · 第 '+state.shot+' 镜' :
-    '序章漫画 · 第 '+state.shot+' 页'+(state.panel?' · 第 '+state.panel+' 格':'');
+    (state.id==='prologue'?'序章漫画':state.id==='suzhou-departure'?'出发漫画':'编辑部漫画')+' · 第 '+state.shot+' 页'+(state.panel?' · 第 '+state.panel+' 格':'');
   else if (state.phase==='city') label=state.city.name+' · '+state.city.stop+'装箱';
   else if (state.phase==='home') label='晴湾小屋';
   else label=state.creditsOpen ? '音乐署名' : ticketText(state);

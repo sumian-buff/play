@@ -1,14 +1,19 @@
+import { issueLabel, hasTicket } from '../travel/routes.js';
 import { badgeArt, issues, officeStory, progressLine, rankName, ranks, staff } from '../core/editorial.js';
                                                        
                                                        
+import { noteText, readNotes } from '../core/notes.js';
+                                                            
                                                          
 import { contains } from './packing-layout.js';
                                                  
                                                 
 import { label, panel, paper, tape } from './story-art.js';
-import { art, spread, mailEnvelope, writtenSheet, readerMail } from './publication.js';
+import { art, spread, mailEnvelope, writtenSheet, readerMail, mailHeight } from './publication.js';
+import { aruanNote } from './packing-paper.js';
 
-const tabs=['我的职位','本期任务','编辑部的人','往期刊物'];
+const tabs=['我的职位','本期任务','编辑部的人','往期刊物','苏州讲究'];
+const noteIds=(Object.keys(noteText)            ).sort();
 const ink='#493326',soft='#6a4b35',wine='#8c4132';
 
 function writing(c                         ,s       ,x       ,y       ,size=16,color=ink,align                ='left'){
@@ -45,7 +50,15 @@ function indexTab(c                         ,p         ,r     ,title       ,acti
   art(c,p,'file-paper',{x:x-13,y:y-4,w:w+27,h:h+11},true);c.restore();
   c.strokeStyle=active?'#b48e61':'#ad835a';c.lineWidth=1.7;c.stroke();
   if(active){c.beginPath();c.moveTo(x+14,y+h-6);c.quadraticCurveTo(x+w*.48,y+h-4,x+w-13,y+h-7);c.strokeStyle=wine;c.stroke();}
-  writing(c,title,x+w/2,y+h*.51,15,active?wine:ink,'center');c.restore();
+  writing(c,title,x+w/2,y+h*.51,14,active?wine:ink,'center');c.restore();
+}
+function emptyNote(c                         ,r     ) {
+  const {x,y,w,h}=r;
+  c.save();c.strokeStyle='#a68b6b';c.lineWidth=1.1;c.setLineDash([3,3]);
+  c.beginPath();c.moveTo(x+7,y+1);c.lineTo(x+w-7,y);c.lineTo(x+w,y+7);
+  c.lineTo(x+w-1,y+h-6);c.lineTo(x+w-8,y+h);c.lineTo(x+6,y+h-1);
+  c.lineTo(x,y+h-6);c.lineTo(x+1,y+7);c.closePath();c.stroke();
+  writing(c,'？',x+w/2,y+h/2,23,soft,'center');c.restore();
 }
 export function redDot(c                         ,x       ,y       ) {
   // A little vermilion folded page marker, shared by the ticket and desk badge.
@@ -55,17 +68,31 @@ export function redDot(c                         ,x       ,y       ) {
   c.beginPath();c.moveTo(-5,-6);c.lineTo(-2,-8);c.lineTo(5,-7);c.lineTo(5,-5);c.closePath();
   c.fillStyle='#dd8966';c.fill();c.restore();
 }
-export function createPersonnel(profile             ,task               ,replay                  ) {
+export function createPersonnel(profile             ,task               ,replay                  ,store                         ) {
   const data=profile.data;
   let tab=-1,detail=-1,pressed='';
-  function open(page=1){tab=page;detail=-1;pressed='';profile.readFile();}
+  let seenNotes         =[];
+  function turnPage(page       ) {
+    tab=page;detail=-1;pressed='';
+    if(page===4 && store) seenNotes=readNotes(store);
+  }
+  function open(page=1){turnPage(page);profile.readFile();}
   function layout(h       ){
     const top=h*.06,height=h*.88;
     const tabsY=top+height*.145,body=tabsY+54;
     const close={x:103,y:top+height-59,w:184,h:40}, bottom=close.y-15;
-    const rows=fileRows(body+4,bottom,4);
-    return {top,height,body,bottom,rows,tabs:tabs.map((_,i)=>({x:21+87*i,y:tabsY,w:85,h:42})),
-      close,editions:rows.slice(0,data.archive.length),
+    const rows=fileRows(body+4,bottom,staff.length);
+    const listed=hasTicket(data)?issues:issues.filter(i=>i.city==='qingwan');
+    const issueRows=fileRows(body+4,bottom,listed.length);
+    let left=21;
+    const indexTabs=tabs.map(title=>{
+      const r={x:left,y:tabsY,w:title.length*14+9,h:42};
+      left+=r.w+2;return r;
+    });
+    const rowHeight=(bottom-body-38)/3;
+    const notes=noteIds.map((_,i)=>({x:32+(i%2)*172,y:body+38+(Math.floor(i/2)+.5)*rowHeight-39,w:154,h:78}));
+    return {top,height,body,bottom,rows,tabs:indexTabs,notes,
+      close,issueRows,editions:issueRows.slice(0,data.archive.length),
       replay:{x:78,y:bottom-47,w:234,h:39}};
   }
   function action(p      ,h       ){
@@ -73,8 +100,12 @@ export function createPersonnel(profile             ,task               ,replay 
     if(contains(u.close,p)) return 'close';
     const i=u.tabs.findIndex(r=>contains(r,p)); if(i>=0) return 'tab'+i;
     if(tab===3){
-      if(detail>=0 && contains(u.replay,p)) return 'replay';
+      if(detail>=0 && officeStory(detail) && contains(u.replay,p)) return 'replay';
       if(detail<0){const n=u.editions.findIndex(r=>contains(r,p));if(n>=0)return 'issue'+n;}
+    }
+    if(tab===4 && detail<0){
+      const n=u.notes.findIndex(r=>contains(r,p));
+      if(n>=0 && seenNotes.includes(noteIds[n]))return 'note'+n;
     }
     return '';
   }
@@ -84,12 +115,13 @@ export function createPersonnel(profile             ,task               ,replay 
     if(kind!=='up' || !pressed || pressed!==action(p,h))return;
     const key=pressed;pressed='';
     if(key==='close'){if(detail>=0){detail=-1;return;}tab=-1;profile.closeIntro();}
-    if(key.startsWith('tab')){tab=Number(key.slice(3));detail=-1;}
+    if(key.startsWith('tab'))turnPage(Number(key.slice(3)));
     if(key.startsWith('issue'))detail=Number(key.slice(5));
-    if(key==='replay')replay(officeStory(detail));
+    if(key.startsWith('note'))detail=Number(key.slice(4));
+    if(key==='replay'){const id=officeStory(detail);if(id)replay(id);}
   }
   function draw(c                         ,h       ,p         ){
-    const u=layout(h),y=u.body,current=profile.current(),issue=issues[current],assignment=task();
+    const u=layout(h),y=u.body,current=profile.current(),issue=issues[current];
     const space=u.bottom-y, complete=data.archive.length===issues.length;
     c.fillStyle='rgba(41,32,27,.76)';c.fillRect(0,0,390,h);
     art(c,p,'personnel-folder',{x:9,y:u.top,w:372,h:u.height},true);
@@ -113,19 +145,24 @@ export function createPersonnel(profile             ,task               ,replay 
       writing(c,'总编席位空缺',241,u.bottom-rowH*.5,15,wine);
     }
     if(tab===1){
+      const assignment=task();
       if(complete){
-        writing(c,'晴湾游记 · 四期已刊登',38,y+24,23);
+        writing(c,'采风游记 · 已刊登 '+data.archive.length+' 期',38,y+24,23);
         art(c,p,'ferry-cover',{x:48,y:y+59,w:132,h:space-140});
-        const step=(space-145)/4;
+        const step=(space-145)/issues.length;
         issues.forEach((edition,i)=>{
           const at=y+73+step*i;
           writing(c,edition.section,209,at,19);
           writing(c,'阅读 '+(edition.readers/10000).toFixed(1)+' 万',209,at+27,16,soft);
         });
-        writing(c,'下一站，带上小满。',195,u.bottom-25,20,wine,'center');
+        writing(c,'刊物已收进往期档案。',195,u.bottom-25,20,wine,'center');
+      } else if(!assignment.available){
+        writing(c,issueLabel(current),37,y+25,21);
+        writing(c,issue.title,37,y+65,22);
+        writing(c,'回到书桌，点旅行箱去苏州采风。',37,y+110,17);
       } else {
         writing(c,issue.title,37,y+18,22);
-        writing(c,'第 '+(current+1)+' 期',352,y+18,15,soft,'right');
+        writing(c,'第 '+issue.number+' 期',352,y+18,15,soft,'right');
         writing(c,progressLine(assignment,current),37,y+47,16,soft);
         const notes=fileRows(y+66,u.bottom-58,2);
         const picture=(name       ,id       )     =>({name,draw:r=>art(c,p,id,r)});
@@ -153,7 +190,7 @@ export function createPersonnel(profile             ,task               ,replay 
           ]);
         }
         writing(c,current===0?'本期只需带回阿婆的铜铃。':'本段实拍几种交几张，漏拍也能交稿。',38,u.bottom-34,16);
-        writing(c,data.job==='intern-editor'?'早市篇刊登后，转正为助理编辑。':'转为编辑 · 晴湾游记 '+data.archive.length+'/4 期',
+        writing(c,data.job==='intern-editor'?'早市篇刊登后，转正为助理编辑。':data.job==='editor'?issueLabel(current):'转为编辑 · 晴湾游记 '+data.archive.length+'/4 期',
           38,u.bottom-9,17,wine);
       }
     }
@@ -180,32 +217,47 @@ export function createPersonnel(profile             ,task               ,replay 
       });
     }
     if(tab===3 && detail<0){
-      u.rows.forEach((r,i)=>{
+      u.issueRows.forEach((r,i)=>{
         const edition=data.archive[i],at=r.y+r.h/2;
         art(c,p,'file-paper',r,true);
         if(edition){
-          if(i===3)art(c,p,'ferry-cover',{x:r.x+10,y:r.y+5,w:100,h:r.h-10});
-          else spread(c,p,i,edition,{x:r.x+10,y:at-30,w:100,h:60});
+          if(issues[i].cover)art(c,p,issues[i].cover ,{x:r.x+10,y:r.y+5,w:100,h:r.h-10});
+          else spread(c,p,i,edition,{x:r.x+10,y:r.y+4,w:100,h:r.h-8});
         } else{
           c.save();c.globalAlpha=.58;
           art(c,p,'magazine-spread',{x:r.x+12,y:r.y+6,w:96,h:r.h-12});c.restore();
         }
-        writing(c,issues[i].section+' · 第 '+(i+1)+' 期',151,at-13,17);
+        writing(c,issues[i].section+' · 第 '+issues[i].number+' 期',151,at-13,17);
         writing(c,edition?'阅读 '+(issues[i].readers/10000).toFixed(1)+' 万   ›':'待刊登',151,at+16,15,soft);
       });
     }
     if(tab===3 && detail>=0){
       const edition=issues[detail];
       writing(c,edition.section+' · 刊物留存',37,y+18,22);
-      const mailH=40+edition.letters.length*24,top=y+40;
+      const mailH=mailHeight(edition.letters,324),top=y+40;
       const pageH=Math.min(198,u.replay.y-top-mailH-13),free=u.replay.y-top-pageH-mailH;
       const pageY=top+free*.28;
       spread(c,p,detail,data.archive[detail],{x:34,y:pageY,w:322,h:pageH});
       readerMail(c,p,{x:33,y:pageY+pageH+free*.34,w:324,h:mailH},edition.letters,
         '读者来信 · 阅读 '+(edition.readers/10000).toFixed(1)+' 万');
-      paper(c,u.replay,'重看本期编辑部漫画  ›');
+      if(officeStory(detail))paper(c,u.replay,'重看本期编辑部漫画  ›');
     }
-    paper(c,u.close,detail>=0?'返回目录':!data.introClosed?'合上档案 · 去早市':'合上档案');
+    if(tab===4){
+      writing(c,'阿沅的字条',36,y+15,20);
+      if(detail<0){
+        writing(c,(seenNotes.length?'轻点重读 · ':'已收 ')+seenNotes.length+' / '+noteIds.length,355,y+15,14,soft,'right');
+        u.notes.forEach((r,i)=>{
+          if(seenNotes.includes(noteIds[i])){
+            aruanNote(c,p,noteIds[i],r);
+            tape(c,r.x+r.w*.26,r.y+2,31,-.09);
+          } else emptyNote(c,r);
+        });
+      }else{
+        const r={x:37,y:y+38+(space-38-160)/2,w:316,h:160};
+        aruanNote(c,p,noteIds[detail],r);tape(c,r.x+r.w*.26,r.y+2,43,-.09);
+      }
+    }
+    paper(c,u.close,detail>=0?(tab===4?'返回字条页':'返回目录'):!data.introClosed?'合上档案 · 去早市':'合上档案');
   }
   return {open,draw,input,layout,get tab(){return tab;},get detail(){return detail;}};
 }

@@ -1,0 +1,138 @@
+{
+  "id": "suzhou",
+  "name": "苏州",
+  "stop": "平江路",
+  "levels": [
+    "pingjiang-1",
+    "pingjiang-2",
+    "pingjiang-3",
+    "pingjiang-4",
+    "pingjiang-5",
+    "guanqian-1",
+    "guanqian-2",
+    "guanqian-3",
+    "guanqian-4",
+    "guanqian-5"
+  ],
+  "kinds": [
+    "cook",
+    "photo",
+    "load",
+    "custom-right",
+    "custom-wrong"
+  ],
+  "sections": [
+    {
+      "art": "pingjiang",
+      "name": "平江路",
+      "levels": [
+        "pingjiang-1",
+        "pingjiang-2",
+        "pingjiang-3",
+        "pingjiang-4",
+        "pingjiang-5"
+      ],
+      "card": "stamp-card-pingjiang",
+      "stamp": "stamp-pingjiang-clear",
+      "gold": "stamp-pingjiang-gold",
+      "background": "bg-pingjiang",
+      "souvenir": "souvenir-canopy-boat",
+      "souvenirName": "白篷小摇橹船摆件",
+      "slots": [
+        0.19,
+        0.356,
+        0.521,
+        0.684,
+        0.848
+      ],
+      "slotY": 0.675,
+      "assets": [
+        "biluochun-glass",
+        "biluochun-tin",
+        "cat-gift-fish-plush",
+        "film-pack",
+        "jitoumi-raw",
+        "jitoumi-sweet",
+        "oil-paper-umbrella",
+        "osmanthus-cake",
+        "photo-boat-pingjiang",
+        "pingtan-duo",
+        "pingtan-pipa",
+        "pingtan-sanxian",
+        "polaroid-camera",
+        "polaroid-empty",
+        "postcard-album",
+        "postcard-album-filled",
+        "postcard-pingjiang",
+        "red-bean-porridge",
+        "rock-sugar-water",
+        "su-fan",
+        "warm-water-kettle",
+        "white-canopy-boat"
+      ]
+    },
+    {
+      "art": "guanqian",
+      "name": "观前街",
+      "levels": [
+        "guanqian-1",
+        "guanqian-2",
+        "guanqian-3",
+        "guanqian-4",
+        "guanqian-5"
+      ],
+      "card": "stamp-card-guanqian",
+      "stamp": "stamp-guanqian-clear",
+      "gold": "stamp-guanqian-gold",
+      "background": "bg-guanqian",
+      "souvenir": "souvenir-taohuawu-magnet",
+      "souvenirName": "桃花坞木版年画冰箱贴",
+      "slots": [
+        0.19,
+        0.356,
+        0.521,
+        0.684,
+        0.848
+      ],
+      "slotY": 0.675,
+      "assets": [
+        "aruan-note",
+        "baoyu",
+        "cat-gift-bamboo-ball",
+        "egg-pan",
+        "fresh-meat-mooncake",
+        "lard-nian-gao",
+        "menrou",
+        "nian-gao-fried",
+        "noodle-baoyu",
+        "noodle-dry",
+        "noodle-menrou",
+        "noodle-red-soup",
+        "noodle-tuhuangyou",
+        "noodle-white-soup",
+        "noodle-xiaren",
+        "odd-baoyu-white",
+        "odd-menrou-cold",
+        "odd-nian-gao-boiled",
+        "odd-soup-tuhuangyou",
+        "odd-xiaren-red",
+        "pine-nut-candy",
+        "soup-pot",
+        "tuhuangyou",
+        "xiaren"
+      ]
+    },
+    {
+      "art": "zhuozhengyuan",
+      "name": "拙政园",
+      "locked": true,
+      "levels": []
+    },
+    {
+      "art": "tianpingshan",
+      "name": "天平山",
+      "locked": true,
+      "levels": []
+    }
+  ]
+}

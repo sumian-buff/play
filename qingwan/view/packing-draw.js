@@ -3,8 +3,9 @@ import { drawTutorial } from './tutorial.js';
                                                                  
                                               
                                                      
-import { clearTiming, glideMs } from './packing-play.js';
-import { chapterSheet, chapterTicket, clearOnCase, receipt } from './packing-paper.js';
+import { cardReadMs, clearTiming, glideMs } from './packing-play.js';
+import { canSplit } from '../core/packing.js';
+import { aruanNote, chapterSheet, chapterTicket, clearOnCase, receipt } from './packing-paper.js';
 import { clamp, grip, lift, orientation, shape } from './packing-layout.js';
                                                 
 
@@ -135,6 +136,7 @@ export function drawPacking(c     , play             ) {
   const section=city.sections.find(s => s.levels.includes(level.id)) ;
   const u = play.ui(), b = u.board, f = u.frame, g = app.gesture, v = app.preview;
   const held = game.pieces.find(p => p.id === g?.id);
+  const splitting=held && g?.mode==='drag' && canSplit(content.rules,held);
   const count = game.pieces.filter(p => p.place === 'bag').length;
   const image = (id        , r      ) => c.drawImage(pictures[id],r.x,r.y,r.w,r.h);
   function tag(r      , text        , size = 15) {
@@ -156,6 +158,7 @@ export function drawPacking(c     , play             ) {
     }
     const t = clamp(age/250,0,1), pop = t===1 ? 1 : .72+.28*t+.38*Math.sin(Math.PI*t);
     c.save(); c.translate(cx,cy); c.rotate(turn*Math.PI/2); c.scale(k*pop,k*pop);
+    if (app.pairHint?.pieces.includes(p.id)) { c.shadowColor='#ffdb67'; c.shadowBlur=14; }
     const sticker = pictures[p.type]                    ;
     const w = sticker.width === s.w*2-1 ? s.w-.5 : s.w;
     const h = sticker.height === s.h*2-1 ? s.h-.5 : s.h;
@@ -220,7 +223,10 @@ export function drawPacking(c     , play             ) {
     }
     for (const part of level.box.fittings) {
       const s = shape(masks[part.art],0);
+      c.save();
+      if (app.pairHint?.fittings.includes(part.id ?? part.art)) { c.shadowColor='#ffdb67'; c.shadowBlur=14; }
       image(part.art,{x:b.x+part.x*b.cell,y:b.y+part.y*b.cell,w:s.w*b.cell,h:s.h*b.cell});
+      c.restore();
     }
     c.save();
     traceOutline(c,content.rules.levels[game.level].box,b.x,b.y,b.cell);
@@ -242,6 +248,16 @@ export function drawPacking(c     , play             ) {
       piece(p,b.x+(p.pose.x+s.w/2)*b.cell,b.y+(p.pose.y+s.h/2)*b.cell,b.cell);
     }
     if (app.strapped !== null) straps(c,b,app.time-app.strapped);
+    if (app.seam) {
+      c.save(); c.globalAlpha=1-clamp((app.time-app.seam.at)/380,0,1);
+      c.beginPath(); c.strokeStyle='#fff7cc'; c.shadowColor='#ffbf51'; c.shadowBlur=9; c.lineWidth=3;
+      for (const face of app.seam.joint.faces) {
+        const x=b.x+face.x*b.cell, y=b.y+face.y*b.cell;
+        c.moveTo(x-face.ny*b.cell/2,y+face.nx*b.cell/2);
+        c.lineTo(x+face.ny*b.cell/2,y-face.nx*b.cell/2);
+      }
+      c.stroke(); c.restore();
+    }
   }
   if (lid>0) {
     c.save(); shadow(c,5+5*(1-lid));
@@ -338,7 +354,7 @@ export function drawPacking(c     , play             ) {
     if (!play.sectionEnd()) {tag(u.replay,copy.replay,14); tag(u.home,copy.home,14);}
   } else tag(z,game.phase==='renew-or-home' ? '再住一晚' : copy.next,17);
   if (game.phase === 'renew-or-home') { tag(u.tool,'回家'); ink(c,'今日收获',195,u.inner.y+15,24); }
-  else if (held?.made && g?.mode === 'drag') tag(u.tool,'拆回原料');
+  else if (splitting) tag(u.tool,'拆回原料');
   if (!app.album && !app.parcels && game.phase==='packing' && app.offered && count) assistTag(c,u.assist,app.ad);
   if (g && held && (g.mode === 'drag' || (g.mode === 'press' && held.place==='bag'))) {
     const s = shape(masks[held.type],orientation(held)), a = g.grab ?? grip(s);
@@ -356,15 +372,27 @@ export function drawPacking(c     , play             ) {
   }
   if (!app.album && game.phase==='packing') {
     const mix = app.hint?.mix;
-    const message = app.note?.text ?? (mix && level.recipes.some(r => r.kind==='photo' && r.result===mix.result) ? copy.shoot+level.items[mix.to] : mix ? level.items[mix.from]+' + '+level.items[mix.to]+' → '+level.items[mix.result] : null);
+    const pairNames=app.pairHint?.pieces.map(id=>level.items[game.pieces.find(p=>p.id===id) .type]);
+    if (app.pairHint?.fittings.length) pairNames?.push('内胆配件');
+    const message = app.note?.text ?? (pairNames ? pairNames.join(' · ') :
+      mix && level.recipes.some(r => r.kind==='photo' && r.result===mix.result) ? copy.shoot+level.items[mix.to] : mix ? level.items[mix.from]+' + '+level.items[mix.to]+' → '+level.items[mix.result] : null);
     const near = app.note?.near;
     if (message) tag(near ? {x:clamp(near.x-49,12,280),y:Math.max(119,near.y-37),w:98,h:29} :
-      {x:131,y:u.bag.y-(held?.made && g?.mode==='drag' ? 80:47),w:246,h:30},message,14);
+      {x:131,y:u.bag.y-(splitting ? 80:47),w:246,h:30},message,14);
   }
   if (app.cooked?.photo) {
     const flash=1-clamp((app.time-app.cooked.at)/210,0,1);
     c.fillStyle='rgba(255,250,231,'+.75*flash+')'; c.fillRect(0,0,390,app.height);
   }
   if (app.album) chapterSheet(c,play,u);
+  if (app.card) {
+    const age=app.time-app.card.at, entrance=(1-clamp(age/290,0,1))**3;
+    const x=37+entrance*330, y=clamp(b.y+b.h*.53-75,85,app.height-170);
+    c.fillStyle='rgba(48,33,25,.24)'; c.fillRect(0,0,390,app.height);
+    c.save(); c.translate(x,y); c.rotate(-.035); shadow(c,7);
+    aruanNote(c,pictures,app.card.id,{x:0,y:0,w:316,h:160});
+    if (age>=cardReadMs) ink(c,'轻点收起',165,137,12,'#815c43');
+    c.restore();
+  }
   c.restore();
 }

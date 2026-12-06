@@ -1,8 +1,23 @@
 import { act } from '../core/game.js';
+import { interlocks } from '../core/box.js';
 import { fits, footprint, freeMap } from '../core/geometry.js';
-                                                    
+                                                           
 import { recipeFor } from '../core/packing.js';
                                                                        
+
+export function freePairHint(rules      , game     ) {
+  const pieces=game.pieces.filter(p=>p.place!=='post');
+  const pair=interlocks(rules,game.level).hint(pieces);
+  if (pair) return pair;
+  // A marked product may still be in pieces. Highlight its ingredients first.
+  for (const id of rules.levels[game.level].recipes) {
+    const r=rules.recipes.find(recipe=>recipe.id===id) ;
+    if (r.kind==='custom-wrong') continue;
+    const a=pieces.find(p=>p.type===r.from), b=pieces.find(p=>p.type===r.to);
+    if (a && b && recipeFor(rules,game,a,b)===r) return {pieces:[a.id,b.id],fittings:[]};
+  }
+  return null;
+}
 
 export function atAnswer(piece       , goal        ) {
   return piece.type === goal.type && piece.pose?.x === goal.x && piece.pose.y === goal.y && piece.pose.turn === goal.turn;
@@ -41,7 +56,7 @@ export function nextHint(content                , game      ) {
       for (const source of state.pieces) for (const target of state.pieces) {
         if (source.place==='post' || !available(target)) continue;
         const recipe = recipeFor(rules,state,source,target);
-        if (!recipe || (!recipe.keepSource && !available(source)) || !ingredients.has(recipe.result)) continue;
+        if (!recipe || recipe.kind==='custom-wrong' || (!recipe.keepSource && !available(source)) || !ingredients.has(recipe.result)) continue;
         const result = place(act(rules,state,['merge',source.id,target.id]),mix ?? {
           from:source.type,to:target.type,result:recipe.result
         });

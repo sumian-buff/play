@@ -13,9 +13,10 @@ export function label(c    ,value       ,x       ,y       ,size       ,color    
 export function lines(c    ,value       ,width       ,size       ,serif=false) {
   c.font=(serif?'600 ':'500 ')+size+'px '+(serif?'KaiTi,STKaiti,serif':'sans-serif');
   const out         =[]; let line='';
-  for (const ch of value) {
-    if (ch==='\n' || line && c.measureText(line+ch).width>width) { out.push(line); line=''; }
-    if (ch!=='\n') line+=ch;
+  // Keep closing punctuation with the preceding character, including successive marks.
+  for (const group of value.match(/\n|[^\n][\p{Pe}\p{Pf}，。！？、；：…％,.!?;:%]*/gu) ?? []) {
+    if (group==='\n' || line && c.measureText(line+group).width>width) { out.push(line); line=''; }
+    if (group!=='\n') line+=group;
   }
   if (line) out.push(line);
   return out;

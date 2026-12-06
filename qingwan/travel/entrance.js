@@ -4,7 +4,7 @@ import { firstCity, readCity } from '../data/city-index.js';
                                                                                                  
                                                         
 
-export function startEntrance(download          , show                          ) {
+export function startEntrance(download          , show                          , destination=firstCity) {
   let state          = { phase: 'station' };
   function update(next         ) {
     state = next;
@@ -17,7 +17,7 @@ export function startEntrance(download          , show                          
     update({ phase: 'loading' });
     let city      ;
     try {
-      city = readCity(await download(firstCity), firstCity);
+      city = readCity(await download(destination), destination);
     } catch {
       update({ phase: 'retry' });
       return;

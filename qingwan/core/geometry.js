@@ -13,6 +13,33 @@
                                                           
                                                     
 
+/** Grid vertices around a marked part of the *unrotated* mask, material on the right. */
+                                          
+                                                            
+export function contourFaces(rows      , path          , turn        )         {
+  if (!Array.isArray(path) || path.length < 2 || path.some(p =>
+    !Array.isArray(p) || p.length !== 2 || !p.every(Number.isSafeInteger))) throw Error('嵌合边需要整数顶点');
+  const faces         = [], seen = new Set        ();
+  for (let i=1;i<path.length;i++) {
+    const [x,y]=path[i-1], [endX,endY]=path[i];
+    const dx=Math.sign(endX-x), dy=Math.sign(endY-y);
+    if (Math.abs(dx)+Math.abs(dy)!==1) throw Error('嵌合边需要沿格线连续行进');
+    for (let j=0;j<Math.abs(endX-x)+Math.abs(endY-y);j++) {
+      let px=x+(j+.5)*dx, py=y+(j+.5)*dy, nx=dy, ny=-dx;
+      const key=px+','+py;
+      if (seen.has(key) || !inside(rows,Math.floor(px-nx/2),Math.floor(py-ny/2)) ||
+          inside(rows,Math.floor(px+nx/2),Math.floor(py+ny/2))) throw Error('嵌合边须沿真实外露轮廓，实心格在右侧');
+      seen.add(key);
+      for (let r=0;r<turn;r++) {
+        [px,py]=[(r%2 ? rows[0].length : rows.length)-py,px];
+        [nx,ny]=[-ny,nx];
+      }
+      faces.push({x:px,y:py,nx,ny});
+    }
+  }
+  return faces;
+}
+
 export function checkRows(rows      ) {
   if (!Array.isArray(rows) || !rows.length || !rows[0]?.length ||
       !rows.every(row => typeof row === 'string' && row.length === rows[0].length && /^[.#]+$/.test(row))) {

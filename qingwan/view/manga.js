@@ -38,9 +38,9 @@ export function drawManga(c    ,h       ,reader            ) {
   if (picture) sheet(c,h,story.pages[index],picture,revealed,from ? direction*390*(1-travel) : 0);
   if (!picture && (!from || reader.failed || reader.elapsed>200)) {
     panel(c,87,h/2-20,216,40,6,pagePaper);
-    label(c,story.pending?'本篇漫画待入库 · 轻点继续':reader.failed?'这页没打开 · 轻点重试':'正在打开漫画…',195,h/2,15,'#4f4133','center');
+    label(c,story.pending?'本篇漫画待入库 · 轻点继续':reader.failed?'这页没打开 · 轻点重试':'正在打开漫画…',195,h/2,15,'#4f4133','center',true);
   } else if (!from && index===0 && revealed===1) {
-    label(c,'轻点读下一格 · 左滑回上一页',14,h-controlBar/2,13,'#665440');
+    label(c,'轻点读下一格 · 左滑回上一页',14,h-controlBar/2,13,'#665440','left',true);
   }
   paper(c,mangaControls(h).skip,'跳过 ›');
 }

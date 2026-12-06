@@ -1,12 +1,15 @@
 const copy = {"lessons":{"cook":"按住米饭，拖到海苔上做饭团","pack":"把饭团拖进箱子","rotate":"点一下物件，转 90 度","hold":"按住袋中物件，看真实大小","photo":"按住相机，拖到灯塔上"},"shoot":"用相机拍下","empty":"相纸用完了","packCamera":"相机要装进箱子","home":"回小屋","carryHome":"提箱回小屋","shortSection":{"market":"早市","lighthouse":"灯塔","night-market":"夜市","ferry":"渡轮"},"choose":"选关","clear":"封箱！","skipClear":"轻点收好","record":"新纪录","next":"下一关 ›","replay":"重玩"};
 import { nextLevel } from '../core/game.js';
 import { runProducts } from '../core/packing.js';
+import { noteText } from '../core/notes.js';
+                                               
+                                                         
                                                      
 import { clamp } from './packing-layout.js';
                                                                
 import { clearTiming } from './packing-play.js';
                                                      
-import { label, panel } from './story-art.js';
+import { label, lines, panel } from './story-art.js';
                                           
 
 const brown='#553b2d', red='#994830', gold='#d9a34e';
@@ -20,6 +23,19 @@ function paper(c    ,r     ) {
   c.lineWidth=1.4; c.strokeStyle='#946b45'; c.stroke();
   c.strokeStyle='#d2af80'; c.lineWidth=1;
   c.strokeRect(r.x+5,r.y+5,r.w-10,r.h-10);
+}
+/** The clipping in the binder uses the same printed slip; reflow the ink at thumbnail size. */
+export function aruanNote(c    ,pictures         ,id       ,r     ) {
+  const sheet=pictures['aruan-note'] ?? pictures['reset-tag'];
+  if (sheet) c.drawImage(sheet,r.x,r.y,r.w,r.h);
+  c.shadowColor='transparent';
+  const [body,signature]=noteText[id].split('——');
+  const size=Math.max(12,18*r.w/316), leading=Math.max(size+2,r.h*25/160);
+  const rows=lines(c,body,r.w*232/316,size,true);
+  const start=r.y+Math.min(r.h*46/160,r.h*.75-(rows.length-1)*leading-size);
+  rows.forEach((row,i)=>label(c,row,r.x+r.w*53/316,start+i*leading,size,'#503622','left',true));
+  label(c,'——'+signature,r.x+r.w*271/316,Math.max(r.y+r.h*.70,start+(rows.length-1)*leading+size+2),
+    Math.max(11,16*r.w/316),'#503622','right',true);
 }
 export function chapterTicket(c    ,play            ,r     ,section        ) {
   const name=copy.shortSection[section.art                                  ] ?? section.name;

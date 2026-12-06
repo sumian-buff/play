@@ -1,3 +1,4 @@
+const locations = {"prologue":{"city":"qingwan","pack":"manga","at":"opening","pages":13,"first":1},"office-report":{"city":"qingwan","pack":"office","at":"arrival","pages":2,"first":1},"office-1":{"city":"qingwan","pack":"office","at":"issue","pages":1,"first":3},"office-2":{"city":"qingwan","pack":"office","at":"issue","pages":1,"first":4},"office-3":{"city":"qingwan","pack":"office","at":"issue","pages":1,"first":5},"office-4":{"city":"qingwan","pack":"office","at":"issue","pages":1,"first":6},"suzhou-departure":{"city":"suzhou","pack":"suzhou-manga","at":"departure","pages":2,"first":1}};
 const audio = {"music":{"memories":"memories.mp3","trouble":"trouble.mp3","qingwan":"home.mp3","market":"market.mp3","lighthouse":"lighthouse.mp3","night-market":"night-market.mp3","ferry":"ferry.mp3","home":"home.mp3","writing":"writing.mp3"},"effects":{"drop":"drop.wav","latch":"latch.wav","finish":"finish.wav","clear":"clear.wav","promotion":"promotion.wav","star-1":"star-1.wav","star-2":"star-2.wav","star-3":"star-3.wav","cook":"cook.wav","rotate":"rotate.wav","zip":"zip.wav","buzz":"buzz.wav","message":"message.wav","shutter":"shutter.wav","heartbeat":"heartbeat.wav","crowd":"crowd.wav","applause":"applause.wav","wind":"wind.wav","pen":"pen.wav"}};
                                                 
                                                
@@ -11,18 +12,17 @@ const audio = {"music":{"memories":"memories.mp3","trouble":"trouble.mp3","qingw
                   
  
                                                                       
-                                                                                                              
-const formats                                         ={prologue:['opening',13],'office-report':['arrival',2],
-  'office-1':['issue',1],'office-2':['issue',1],'office-3':['issue',1],'office-4':['issue',1]};
-
+                                                                                                                          
+export const mangaLocations                                                                =locations;
 export function readManga(data        )            {
   const story = data              ;
-  const format=formats[story?.id];
-  if (!format || story.at!==format[0] || !Array.isArray(story.pages) || story.pages.length!==format[1])
+  const format=mangaLocations[story?.id];
+  if (!format || story.at!==format.at || !Array.isArray(story.pages) || story.pages.length!==format.pages)
     throw Error('漫画剧情或页数无效');
   const unit = (n        ) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1;
   for (const [i,page] of story.pages.entries()) {
-    const file=story.id==='prologue'?'manga/p'+String(i+1).padStart(2,'0')+'.jpg':'office/'+story.id+'-'+(i+1)+'.jpg';
+    const file=story.id==='prologue'?'manga/p'+String(i+1).padStart(2,'0')+'.jpg':format.pack+'/'+story.id+'-'+(i+1)+'.jpg';
+    if (story.id==='suzhou-departure' && page?.panels?.length!==[4,5][i]) throw Error('出发漫画分格数无效');
     if (page?.image !== file || !Object.hasOwn(audio.music,page.music) ||
         !Array.isArray(page.panels) || (!page.panels.length && !(story.pending && story.id!=='prologue'))) throw Error(story.id+' 第 '+(i+1)+' 页无效');
     for (const [j,p] of page.panels.entries()) {

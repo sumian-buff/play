@@ -6,9 +6,21 @@ const copy = {"lessons":{"cook":"按住米饭，拖到海苔上做饭团","pack"
 import { orientation, shape } from './packing-layout.js';
 import { label, paper } from './story-art.js';
 
-export function currentLesson(game     , learned                  )             {
+const suzhouLessons = {
+  'load-film': ['film-pack','polaroid-empty','把相纸盒拖到空拍立得上'],
+  'shoot-boat': ['polaroid-camera','white-canopy-boat','用装好的拍立得拍白篷船'],
+  'load-card': ['postcard-pingjiang','postcard-album','把水巷明信片放进邮册'],
+  'noodle-menu': ['tuhuangyou','noodle-dry','木牌菜单 · 秃黄油拌面']
+}         ;
+export function currentLesson(game     , learned                  )                                        {
   if (game.phase!=='packing') return null;
   const has=(type       ) => game.pieces.some(p => p.type===type && p.place!=='post');
+  if (game.level==='pingjiang-1') {
+    if (has('film-pack') && has('polaroid-empty')) return 'load-film';
+    if (has('white-canopy-boat') && game.pieces.some(p=>p.type==='polaroid-camera' && p.paper>0)) return 'shoot-boat';
+  }
+  if (game.level==='pingjiang-3' && has('postcard-pingjiang') && has('postcard-album')) return 'load-card';
+  if (game.level==='guanqian-1' && has('tuhuangyou') && has('noodle-dry')) return 'noodle-menu';
   if (game.level==='market-1') {
     if (!learned.includes('cook') && has('rice') && has('nori')) return 'cook';
     if (!learned.includes('pack') && game.pieces.some(p => p.type==='onigiri-nori' && p.place==='bag')) return 'pack';
@@ -26,7 +38,9 @@ export function drawTutorial(c                         ,play            ) {
   if (!step) return;
   const {app,content}=play, u=play.ui();
   label(c,'轻点旋转 · 拖到一起合成',195,u.bag.y+u.bag.h-8,10,'#694a32','center',true);
-  paper(c,{x:133,y:u.bag.y-9,w:237,h:30},copy.lessons[step]);
+  const local=step==='load-film' || step==='shoot-boat' || step==='load-card' || step==='noodle-menu';
+  const suzhou=local ? suzhouLessons[step] : null;
+  paper(c,{x:133,y:u.bag.y-9,w:237,h:30},local ? suzhouLessons[step][2] : copy.lessons[step]);
   function at(type       )                 {
     const p=app.game.pieces.find(p => p.type===type);
     if (!p) return;
@@ -39,9 +53,9 @@ export function drawTutorial(c                         ,play            ) {
   }
   const first=u.tiles.find(t => t.x+t.w>u.inner.x && t.x<u.inner.x+u.inner.w);
   const p=app.game.pieces.find(p => p.id===first?.id);
-  const from=at(step==='photo'?'polaroid-camera':step==='cook'?'rice':step==='pack'?'onigiri-nori':p?.type ?? '');
+  const from=at(suzhou?.[0] ?? (step==='photo'?'polaroid-camera':step==='cook'?'rice':step==='pack'?'onigiri-nori':p?.type ?? ''));
   if (!from) return;
-  const to=step==='photo'?at('lighthouse'):step==='cook'?at('nori'):step==='pack'?{x:u.board.x+u.board.w*.23,y:u.board.y+u.board.h*.49}:from;
+  const to=suzhou?at(suzhou[1]):step==='photo'?at('lighthouse'):step==='cook'?at('nori'):step==='pack'?{x:u.board.x+u.board.w*.23,y:u.board.y+u.board.h*.49}:from;
   if (!to) return;
   const t=(app.time%1750)/1750, along=Math.min(1,Math.max(0,(t-.16)*1.6));
   c.save(); c.lineWidth=2.5; c.strokeStyle='#fff0b8';

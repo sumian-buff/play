@@ -1,3 +1,4 @@
+import { issueLabel } from '../travel/routes.js';
 import { issues, ranks, rankName, badgeArt } from '../core/editorial.js';
                                                     
                                                          
@@ -37,20 +38,26 @@ export function writtenSheet(c                         ,p         ,r     ,souven
   }
   return {x,y};
 }
+function letterLines(letters         ,width       ){
+  const limit=Math.max(1,Math.floor((width-34)/16));
+  return letters.flatMap(line=>('「'+line+'」').match(new RegExp('.{1,'+limit+'}','gu')) ?? []);
+}
+export const mailHeight=(letters         ,width       )=>40+letterLines(letters,width).length*24;
 export function readerMail(c                         ,p         ,r     ,letters         ,title       ) {
   art(c,p,'reader-postcard',r,true);
   label(c,title,r.x+18,r.y+17,15,'#824a36','left',true);
-  letters.forEach((line,i)=>label(c,'「'+line+'」',r.x+17,r.y+41+i*22,16,'#4f3828','left',true));
+  letterLines(letters,r.w).forEach((line,i)=>label(c,line,r.x+17,r.y+41+i*22,16,'#4f3828','left',true));
 }
 // Allow dismissal after the final readership has been printed.
 export const printContinueMs=1600;
 export function spread(c                         ,p         ,index       ,edition        ,r     ) {
   c.save();c.translate(r.x,r.y);c.scale(r.w/340,r.h/210);
   art(c,p,'magazine-spread',{x:0,y:0,w:340,h:210},true);
-  label(c,'晴湾游记  /  第 '+(index+1)+' 期',46,39,11,'#69442f','left',true);
+  label(c,issueLabel(index),46,39,11,'#69442f','left',true);
   label(c,issues[index].title,39,61,15,'#523a2a','left',true);
   const solo=!edition.photos.length;
-  art(c,p,edition.souvenir,{x:35,y:72,w:116,h:98});
+  const print=(key       )=>p[issues[index].city+'/'+key]?issues[index].city+'/'+key:key;
+  art(c,p,print(edition.souvenir),{x:35,y:72,w:116,h:98});
   // Small printed lines occupy the same text column in each issue.
   c.strokeStyle='rgba(131,97,57,.27)';c.lineWidth=.85;
   const count=solo?10:2;
@@ -61,7 +68,7 @@ export function spread(c                         ,p         ,index       ,editio
   edition.photos.forEach((id,i)=>{
     const cols=edition.photos.length>1?2:1,rows=Math.ceil(edition.photos.length/cols),w=124/cols,h=107/rows;
     c.save();c.translate(180+i%cols*w,36+Math.floor(i/cols)*h);c.rotate(i%2?.028:-.028);
-    art(c,p,id,{x:2,y:3,w:w-5,h:h-6});c.restore();
+    art(c,p,print(id),{x:2,y:3,w:w-5,h:h-6});c.restore();
   });
   label(c,'采写  许知意',276,169,11,'#634b39','right',true);c.restore();
 }
@@ -193,13 +200,13 @@ export function settlement(c                         ,h       ,p         ,index 
     c.save();c.translate(195,y+95);c.rotate((fly-1)*.22);
     c.scale(.82+.18*fly,.4+.6*fly);
     spread(c,p,index,edition,{x:-170,y:-105,w:340,h:210});c.restore();
-    if(index===3) art(c,p,'ferry-cover',{x:14,y:y-41,w:52,h:75});
+    if(issue.cover) art(c,p,issue.cover,{x:14,y:y-41,w:52,h:75});
     label(c,'晴湾杂志社  ·  新刊送达',195,h*.13,20,'#f7dfaf','center',true);
     const roll=clamp((age-(promote?720:560))/(promote?730:980),0,1);
     const value=Math.round(issue.readers*ease(roll));
     label(c,'阅读 '+(value/10000).toFixed(roll===1?1:2)+' 万',195,cy+126,32,'#ffdb8e','center',true);
     if(!promote && age>1350){
-      const y=cy+153,height=40+issue.letters.length*24;
+      const y=cy+153,height=mailHeight(issue.letters,326);
       c.save();c.translate(195,y);c.rotate(-.018);
       readerMail(c,p,{x:-163,y:0,w:326,h:height},issue.letters,'读者来信');
       c.restore();

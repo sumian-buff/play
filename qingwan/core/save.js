@@ -1,7 +1,7 @@
                                        
 
                                                                 
-export const saveVersion = 2;
+export const saveVersion = 3;
 
 // FNV-1a over the serialized UTF-16 code units, for damaged or partial local writes.
 function checksum(payload        ) {
@@ -39,4 +39,21 @@ export function prepareSave(slots           , game      ) {
   const payload = JSON.stringify({ ...game, held: null });
   return { index: state ? 1 - index : 0, value: JSON.stringify({ version: saveVersion,
     check: checksum(saveVersion + '/' + payload), payload }) };
+}
+
+export function citySave(store                                                                , city       ) {
+  const prefix='suitcase/'+city+'/';
+  const slots                          =[null,null];
+  try { slots[0]=store.get(prefix+0); slots[1]=store.get(prefix+1); } catch { /* Volatile storage. */ }
+  for(const i of [0,1]){
+    if(decode(slots[i])?.city!==city)slots[i]=null;
+  }
+  const saved=restoreSave(slots);
+  return {restored:saved, write(game     ){
+    if(game.city!==city) throw Error('存档城市不符');
+    const update=prepareSave(slots,game);
+    if(!update)return;
+    slots[update.index]=update.value;
+    try {store.set(prefix+update.index,update.value);} catch { /* Keep live progress. */ }
+  }};
 }

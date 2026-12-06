@@ -34,6 +34,21 @@ export function spaceFor(rules       , game      , piece       ) {
   })));
 }
 
+export function reversible(recipe        ) {
+  return recipe.kind !== 'load' && recipe.kind !== 'custom-wrong' && recipe.reversible !== false;
+}
+
+export function canSplit(rules       , piece       ) {
+  const recipe = piece.made && rules.recipes.find(r => r.id === piece.made .recipe);
+  return piece.place !== 'post' && !!recipe && reversible(recipe);
+}
+
+export function canPost(rules      , levelId       , p      ) {
+  const level=rules.levels[levelId], tools=level.tools ?? {};
+  return p.place!=='post' && !Object.hasOwn(tools,p.type) && !rules.recipes.some(r=>
+    r.kind==='load' && level.recipes.includes(r.id) && r.to===p.type && Object.hasOwn(tools,r.result));
+}
+
 function canPlace(rules       , game      , piece       , pose      ) {
   if (!Number.isInteger(pose.turn) || pose.turn < 0 || pose.turn > 3) return false;
   return fits(spaceFor(rules, game, piece), footprint(rules.items[piece.type].rows, pose.turn), pose.x, pose.y);
@@ -74,7 +89,7 @@ export function packAction(rules       , game      , action        ) {
       break;
     }
     case 'post':
-      if (p.place === 'post' || Object.hasOwn(rules.levels[game.level].tools ?? {},p.type)) return false;
+      if (!canPost(rules,game.level,p)) return false;
       p.bagTurn = p.pose?.turn ?? p.bagTurn ?? 0;
       p.place = 'post';
       p.pose = null;
@@ -85,17 +100,20 @@ export function packAction(rules       , game      , action        ) {
       Object.assign(p, inBag(p));
       break;
     case 'merge': {
-      const target = game.pieces.find(piece => piece.id === action[2]);
-      if (!target) return false;
-      const recipe = recipeFor(rules, game, p, target);
+      const other = game.pieces.find(piece => piece.id === action[2]);
+      if (!other) return false;
+      const recipe = recipeFor(rules, game, p, other);
       if (!recipe) return false;
+      // Both drag directions keep the container instance; the new mask is checked below.
+      const reverseLoad = recipe.kind === 'load' && p.type === recipe.to;
+      const target = reverseLoad ? p : other, source = reverseLoad ? other : p;
       game.madeThisRun ??= runProducts(game);
       if (!game.madeThisRun.includes(recipe.result)) game.madeThisRun.push(recipe.result);
       const before = inBag(target);
       target.made = { recipe: recipe.id, target: before,
-        ...(recipe.keepSource ? { tool: p.id } : { consumed: inBag(p) }) };
-      if (recipe.keepSource) p.paper--;
-      else game.pieces.splice(game.pieces.indexOf(p), 1);
+        ...(recipe.keepSource ? { tool: source.id } : { consumed: inBag(source) }) };
+      if (recipe.keepSource) source.paper--;
+      else game.pieces.splice(game.pieces.indexOf(source), 1);
       if (recipe.kind==='photo') {
         target.bagTurn=0;
         if (target.pose) target.pose={...target.pose,turn:0};
@@ -106,13 +124,14 @@ export function packAction(rules       , game      , action        ) {
         if (!game.photos.includes(recipe.result)) game.photos.push(recipe.result);
       }
       target.type = recipe.result;
-      target.paper = rules.items[recipe.result].paper ?? 0;
+      target.paper = (recipe.kind === 'load' ? rules.levels[game.level].tools?.[target.type] : undefined)
+        ?? rules.items[recipe.result].paper ?? 0;
       if (target.pose && !canPlace(rules, game, target, target.pose)) Object.assign(target, inBag(target));
       break;
     }
     case 'split': {
       const made = p.made;
-      if (p.place === 'post' || !made || rules.recipes.find(r => r.id === made.recipe)?.reversible === false) return false;
+      if (!made || !canSplit(rules,p)) return false;
       game.madeThisRun ??= runProducts(game);
       Object.assign(p, made.target);
       if (made.consumed) game.pieces.push(made.consumed);

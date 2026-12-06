@@ -1,14 +1,15 @@
 import { startEntrance } from '../travel/entrance.js';
                                                      
-import { firstCity, readCity } from '../data/city-index.js';
-import { loadPacking } from '../data/packing-level.js';
+import { cityLibrary } from '../travel/content.js';
+import { createJourney } from '../travel/journey.js';
+import { railRoute } from '../travel/routes.js';
                                                                
 const audioFiles = {"music":{"memories":"memories.mp3","trouble":"trouble.mp3","qingwan":"home.mp3","market":"market.mp3","lighthouse":"lighthouse.mp3","night-market":"night-market.mp3","ferry":"ferry.mp3","home":"home.mp3","writing":"writing.mp3"},"effects":{"drop":"drop.wav","latch":"latch.wav","finish":"finish.wav","clear":"clear.wav","promotion":"promotion.wav","star-1":"star-1.wav","star-2":"star-2.wav","star-3":"star-3.wav","cook":"cook.wav","rotate":"rotate.wav","zip":"zip.wav","buzz":"buzz.wav","message":"message.wav","shutter":"shutter.wav","heartbeat":"heartbeat.wav","crowd":"crowd.wav","applause":"applause.wav","wind":"wind.wav","pen":"pen.wav"}};
-import { prepareSave, restoreSave } from '../core/save.js';
+import { citySave } from '../core/save.js';
                                              
 import { openProfile } from '../core/profile.js';
-import { nextLevel } from '../core/game.js';
-import { openingStories, stories } from '../story/catalog.js';
+import { readNotes } from '../core/notes.js';
+import { openingStories, stories, shotCities } from '../story/catalog.js';
 import { createPlayer } from '../story/player.js';
                                                               
 import { createMangaPlayer } from '../story/manga.js';
@@ -67,10 +68,9 @@ export function mount(canvas         , host      , announce                     
     caseImages.set(path,pending);
     return pending;
   }
-  const prefix='suitcase/'+firstCity+'/';
-  const slots                          =[null,null];
-  try { slots[0]=host.get(prefix+0); slots[1]=host.get(prefix+1); } catch { /* Volatile storage. */ }
-  const restored=restoreSave(slots), profile=openProfile(host), {audio}=host;
+  const profile=openProfile(host), {audio}=host;
+  const library=cityLibrary({json:host.json,image:caseImage},host.download);
+  let saveBox                  ;
   audio.mute(profile.data.muted);
   audio.music('home');
   async function loadAudio(pack          ) {
@@ -113,33 +113,45 @@ export function mount(canvas         , host      , announce                     
       for (const file of files) {
         if (!file || images.has(file)) continue;
         const entry                             ={}; images.set(file,entry);
-        void host.image('cities/'+firstCity+'/'+file).then(img => {entry.picture=img;},() => {});
+        void host.image('cities/'+shotCities[film.story.id]+'/'+file).then(img => {entry.picture=img;},() => {});
       }
     }
     return shot.background ? images.get(shot.background)?.picture : undefined;
   }
   function sceneMusic() {
     if (!player && play) audio.music(profile.data.inRoom ?
-      (['collect','writing','ready'].includes(profile.data.stage)?'writing':'home') : play.level().art         );
+      (['collect','writing','ready'].includes(profile.data.stage)?'writing':'home') : play.content.city.id===railRoute.city?'qingwan':play.level().art         );
   }
   const task=()=>assignment(play .content,play .app.game,profile.current());
   const replay=(id       )=>startStories(stories.filter(s=>s.id===id));
-  const file=createPersonnel(profile,task,replay);
-  function openFile(tab=1){file.open(tab);play?.pause(true);}
+  const file=createPersonnel(profile,task,replay,host);
+  let notePaper                                     ;
+  function openFile(tab=1){
+    file.open(tab);play?.pause(true);
+    const pictures=play?.content.pictures;
+    if (!pictures || pictures['aruan-note'] || !readNotes(host).length) return;
+    // A reader opening the binder back in Qingwan can still see the original paper.
+    notePaper ??= host.download('guanqian').then(()=>host.image('stops/guanqian/aruan-note.png'));
+    void notePaper.then(image=>{
+      pictures['aruan-note']=image;
+      if (file.tab>=0 && play?.content.pictures===pictures) paint();
+    }).catch(()=>{notePaper=undefined;});
+  }
   function afterPrint(){
     const queue=profile.remainingStories().map(id=>stories.find(s=>s.id===id) );
     startStories(queue,()=>{profile.finishStories();room.reset();});
   }
-  const room=createRoom(profile,()=>play .app.game,task,audio.sound,()=>{
-    const p=play , next=nextLevel(p.content.rules,p.app.game);
-    if(!profile.leaveRoom())return;
-    p.app.album=true; p.app.page=p.content.city.sections.findIndex(s=>s.levels.includes(next ?? p.app.game.level));
-    p.pause(hidden);sceneMusic(); announce?.(visibleState());
-  },replay,afterPrint,()=>openFile(0));
+  const journey=createJourney(profile,{
+    play:()=>play,load:async id=>{state={phase:'city',city:await loadCity(id)};},
+    story:(id,after)=>startStories(stories.filter(s=>s.id===id),after),
+    refresh(){lastTime=host.now();sceneMusic();paint();announce?.(visibleState());},
+    home:showRoom,file:()=>openFile(),paused:()=>hidden
+  });
+  const room=createRoom(profile,()=>play .app.game,task,audio.sound,journey.depart,replay,afterPrint,()=>openFile(0),()=>journey.status);
   function showRoom() {
     const p=play ,original=p.app.game,game=receiveSubject(original,task());
     if(game!==original){p.app.game=game;saveBox(game);}
-    profile.enterRoom(game.phase==='sealed'?game.run:profile.data.returnRun,task());
+    profile.enterRoom(game.phase==='sealed'?game.run:profile.data.returns[game.city] ?? 0,task());
     room.reset();p.pause(true);sceneMusic();announce?.(visibleState());
   }
   const visibleState=()             => player ? {phase:'story',id:player.story.id,shot:player.index+1,
@@ -156,17 +168,19 @@ export function mount(canvas         , host      , announce                     
     else if (player) drawStory(ctx ,area.height,player,storyPicture(player));
     else if (play && file.tab>=0) file.draw(ctx ,area.height,play.content.pictures);
     else if (play && profile.data.inRoom) room.draw(ctx ,area.height,play.content.pictures);
-    else if (state.phase==='city' && play) {
+    else if (state.phase==='city' && play && !journey.draw(ctx ,area.height)) {
+      const bag=play.content.pictures['bag-'+play.level().art];
+      if(bag)play.content.pictures['paper-bag']=bag;
       drawPacking(ctx ,play);
       if(play.app.album){
         const r=play.ui().file;
         panel(ctx ,r.x,r.y,r.w,r.h,4,'#e6cd9e');
-        const line=profile.data.archive.length===issues.length?'晴湾四期已刊登':progressLine(task(),profile.current());
+        const line=profile.data.archive.length===issues.length?issues.length+' 期游记已刊登':!task().available?'下一站 · 苏州':progressLine(task(),profile.current());
         label(ctx ,line+'  ›',r.x+12,r.y+r.h/2,15,'#60422f','left',true);
         if(profile.data.unread)redDot(ctx ,r.x+r.w-12,r.y+9);
       } else if(profile.data.unread){const r=play.ui().card;redDot(ctx ,r.x+r.w-9,r.y+6);}
     }
-    else {
+    else if(state.phase!=='city') {
       draw(ctx ,area.height,state,titleArt?.[0],titleArt?.[1],titleBg,titleTime);
       if (state.phase==='station') drawMusicTag(ctx ,area.height);
     }
@@ -188,7 +202,7 @@ export function mount(canvas         , host      , announce                     
       function finished() {
         profile.watched(script.id); cursor++;
         if (cursor<queue.length) { begin(); return; }
-        player=null; area=sceneArea(); images.clear(); lastShot=null; after?.(); play .pause(hidden || profile.data.inRoom || file.tab>=0 || !!player); sceneMusic(); announce?.(visibleState()); paint();
+        player=null; area=sceneArea(); images.clear(); lastShot=null; after?.(); play .pause(hidden || journey.riding || profile.data.inRoom || file.tab>=0 || !!player); sceneMusic(); announce?.(visibleState()); paint();
       }
       player='pages' in script ? createMangaPlayer(script,output,finished,mangaImage) : createPlayer(script,output,finished);
       area=sceneArea();
@@ -197,9 +211,9 @@ export function mount(canvas         , host      , announce                     
     begin();
   }
   function milestone() {
-    if (!play || player || profile.data.inRoom || !play.app.stamped ||
+    if (!play || player || play.app.album || profile.data.inRoom || !play.app.stamped ||
         !play.content.city.sections.some(s=>s.levels.at(-1)===play .app.game.level) ||
-        profile.data.returnRun===play.app.game.run) return false;
+        profile.data.returns[play.content.city.id]===play.app.game.run) return false;
     showRoom();paint();
     return true;
   }
@@ -226,40 +240,38 @@ export function mount(canvas         , host      , announce                     
       if (room.tick(delta)) {sceneMusic();paint();}
       schedule();return;
     }
+    if(journey.tick(delta)){paint();schedule();return;}
     play.tick();
     if (play.app.closed!==null && play.app.time-play.app.closed>=2600 && milestone()) { schedule(); return; }
     const a = play.app;
     const face = play.clock(), clock = face.phase + face.second;
     const effect = Boolean(play.lesson() || a.gesture || a.cooked || a.landing || a.glide || a.speed || a.note || a.ad || a.zipBack ||
+      a.seam || (a.card && a.time-a.card.at<=2500) ||
       (a.game.phase==='packing' && face.phase==='urgent') ||
       (a.closed !== null && a.time-a.closed<1850) || (a.strapped !== null && a.time-a.strapped<350));
     if (effect || lastEffect || a.game!==lastGame || a.scroll!==lastScroll || a.hint!==lastHint || clock!==lastClock) paint();
     lastGame = a.game; lastScroll = a.scroll; lastEffect = effect; lastHint = a.hint; lastClock = clock;
     schedule();
   }
-  function saveBox(game     ){
-    const update=prepareSave(slots,game);
-    if(!update)return;
-    slots[update.index]=update.value;
-    try {host.set(prefix+update.index,update.value);} catch { /* Keep the live session playable. */ }
-  }
-  const enter = startEntrance(async id => {
-    await host.download(id);
-    const city = readCity(await host.json('cities/'+id+'/city.json'),id);
-    await Promise.all(['home',...city.sections.filter(s=>s.art!=='market').map(s=>s.art)].map(name=>host.download(name)));
-    const content=await loadPacking(city,{json:host.json,image:caseImage});
+  async function loadCity(id       ){
+    if(play)library.remember(play.content,profile.data.archive);
+    const content=await library.load(id,profile.data.archive),{city}=content;
+    const slot=citySave(host,id);
+    saveBox=slot.write;
     play = createPlay(content,{...host, profile, home:showRoom, sound:audio.sound, save(game) {
       profile.observe(assignment(content,game,profile.current()));
       saveBox(game);
-    }},host.now,restored);
+    }},host.now,slot.restored);
     play.app.height = area.height; play.app.scale = area.scale;
     if (hidden) play.pause(true);
     return city;
-  }, next => {
+  }
+  const enter=startEntrance(loadCity, next => {
     state=next;
     if (next.phase==='city') {
       void loadAudio('music'); void loadAudio('music2');
       function resume() {
+        if(journey.resume())return;
         if(!profile.data.introClosed){openFile();return;}
         if(profile.data.inRoom || play .app.game.phase==='home'){showRoom();return;}
         if(!milestone())sceneMusic();
@@ -268,7 +280,7 @@ export function mount(canvas         , host      , announce                     
       lastTime=host.now();
     }
     paint(); announce?.(visibleState());
-  });
+  },profile.data.city);
   // Keep one owner from press to release, even when a timed shot ends under a held finger.
   let owner=''; let pressed                        =null, shot=-1, startX=0, startY=0;
   function target(x       ,y       ) {
@@ -279,6 +291,7 @@ export function mount(canvas         , host      , announce                     
     if (contains(controls().speaker,pos)) return 'speaker';
     if (player) return contains(controls().skip,pos)?'skip':'film';
     if (state.phase!=='city') return contains(caseRect(area.height),pos)?'case':'outside';
+    const travel=journey.target(x,y,area.height);if(travel)return travel;
     if (profile.data.inRoom) return 'room';
     if(play?.app.album && contains(play.ui().file,pos))return 'open-file';
     return 'packing';
@@ -310,6 +323,7 @@ export function mount(canvas         , host      , announce                     
       paint(); announce?.(visibleState()); return;
     }
     if (kind!=='up' || target(px,py)!==owner) return;
+    if(owner.startsWith('travel-')){journey.tap(owner);return;}
     switch (owner) {
       case 'open-file': openFile();break;
       case 'open-credits': creditsOpen=true; break;
@@ -336,7 +350,7 @@ export function mount(canvas         , host      , announce                     
   function visibility(hide         ) {
     if (hidden === hide) return;
     frameGeneration++;
-    hidden = hide; active = null; lastTime=host.now(); audio.visibility(hide); room.input('cancel',{x:0,y:0},area.height); play?.pause(hide || !!player || profile.data.inRoom || file.tab>=0);
+    hidden = hide; active = null; lastTime=host.now(); audio.visibility(hide); room.input('cancel',{x:0,y:0},area.height); play?.pause(hide || journey.riding || !!player || profile.data.inRoom || file.tab>=0);
     if (!hide) { paint(); schedule(); }
   }
   // The replay observes the normal game. All points are in the shared 390-unit layout.
@@ -350,7 +364,7 @@ export function mount(canvas         , host      , announce                     
       phone:player.story.shots[player.index].phone?.page,skip:skipRect};
     if (!play) return base;
     const {app, content} = play, u = play.ui();
-    const editorial={fileTab:file.tab,fileDetail:file.detail,fileUi:file.layout(area.height),unread:profile.data.unread,archive:profile.data.archive,seen:profile.data.seen};
+    const editorial={...journey.snapshot(area.height),fileTab:file.tab,fileDetail:file.detail,fileUi:file.layout(area.height),unread:profile.data.unread,archive:profile.data.archive,seen:profile.data.seen};
     const level = play.level();
     if (profile.data.inRoom) return {...base,...editorial,level:level.id,issue:profile.data.issue,age:room.age,beat:promotionBeat(room.age),phoneOpen:room.phone,room:room.layout(area.height),stage:profile.data.stage,
       photos:app.game.photos ?? [],selected:profile.data.selected,subject:profile.data.subject,job:profile.data.job,claimedUnique:app.game.claimedUnique};

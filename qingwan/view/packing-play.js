@@ -1,18 +1,22 @@
 const copy = {"lessons":{"cook":"按住米饭，拖到海苔上做饭团","pack":"把饭团拖进箱子","rotate":"点一下物件，转 90 度","hold":"按住袋中物件，看真实大小","photo":"按住相机，拖到灯塔上"},"shoot":"用相机拍下","empty":"相纸用完了","packCamera":"相机要装进箱子","home":"回小屋","carryHome":"提箱回小屋","shortSection":{"market":"早市","lighthouse":"灯塔","night-market":"夜市","ferry":"渡轮"},"choose":"选关","clear":"封箱！","skipClear":"轻点收好","record":"新纪录","next":"下一关 ›","replay":"重玩"};
 import { act, nextLevel, startGame } from '../core/game.js';
+import { interlocks } from '../core/box.js';
+                                            
+import { recordNote } from '../core/notes.js';
+                                                            
 import { conflicts, nearestFit, turnedPose } from '../core/geometry.js';
                                                        
                                                             
-import { recipeFor, spaceFor } from '../core/packing.js';
+import { canPost, canSplit, recipeFor, spaceFor } from '../core/packing.js';
                                                                        
 import { clamp, contains, grip, hit, lift, orientation, packingLayout, shape } from './packing-layout.js';
-import { atAnswer, nextHint } from './packing-hints.js';
+import { atAnswer, freePairHint, nextHint } from './packing-hints.js';
 
                                                       
                                                 
                                                        
 import { currentLesson } from './tutorial.js';
-                           
+                                                        
                         
                
                                             
@@ -25,12 +29,14 @@ import { currentLesson } from './tutorial.js';
                                                                                
                                                                                                                  
                
+                       
  
                    
                                                                                        
-                                                                
+                                                                                
  
 export const glideMs = 115;
+export const cardReadMs = 2400;
 export const clearTiming = {
   lid:260, buckle:290, banner:490, stars:[930,1240,1550], stamp:1910,
   receipt:2180, ready:2560, souvenir:3060, depart:4500
@@ -57,6 +63,9 @@ export function createPlay(content                , feedback          , now     
     parcels: false, postedOnce: initial.pieces.some(p => p.place === 'post'), failures: 0, idle: 0, offered: false,
     hint: null                                                                  , album:false, page:city.sections.indexOf(sectionFor(initial.level)),
     ad: false, landing: null                                     ,
+    card:null                                           ,
+    seam:null                                ,
+    pairHint:null                                            ,
     cooked: null                                                     , note: null                                                        ,
     glide: null                                                  ,
     shake: null                                   ,
@@ -69,6 +78,7 @@ export function createPlay(content                , feedback          , now     
   const ui = () => packingLayout(content, app.game, app.height, app.scroll);
   const lesson = () => currentLesson(app.game,feedback.profile?.data.learned ?? []);
   const level = () => levels[app.game.level];
+  const seams = () => interlocks(rules,app.game.level);
   const onward = () => city.levels[(city.levels.indexOf(app.game.level)+1)%city.levels.length];
   const sectionEnd = () => app.game.level===sectionFor(app.game.level).levels.at(-1);
   const clearAge = () => app.closed===null ? -1 : app.time-app.closed;
@@ -88,17 +98,34 @@ export function createPlay(content                , feedback          , now     
     return true;
   }
   function refreshHint() {
+    if (level().interlocks?.length) {
+      app.pairHint=freePairHint(rules,app.game);
+      app.hint=null;
+      return;
+    }
     const plan = nextHint(content,app.game);
     app.hint = plan ? {...plan.goal,mix:plan.mix} : null;
   }
   function progress() {
     app.failures = 0; app.idle = 0;
-    if (app.hint) refreshHint();
+    if (app.hint || app.pairHint) refreshHint();
+  }
+  function flash(joints        ,heard            ) {
+    const fresh=joints.filter(j=>!heard.has(j.key));
+    if (!fresh.length) return false;
+    fresh.forEach(j=>heard.add(j.key));
+    app.seam={joint:fresh[0],at:app.time};
+    feedback.sound('latch',.6); feedback.vibrate();
+    return true;
   }
   function commit(game      ) {
     const before = remaining();
     const hinted = app.hint;
+    const heard=app.gesture?.sounded ?? new Set(seams().joints(app.game.pieces).map(j=>j.key));
     app.game = game;
+    const joints=seams().joints(game.pieces);
+    const confirmed=flash(joints,heard);
+    if (app.pairHint) refreshHint();
     if (hinted && game.pieces.some(p => atAnswer(p,hinted))) {
       app.hint = null; progress();
     }
@@ -106,7 +133,10 @@ export function createPlay(content                , feedback          , now     
     if (remaining() === 0 && before > 0) {
       app.strapped = app.time;
       app.note = null;
-      feedback.sound('latch'); feedback.vibrate(); progress();
+      if (!confirmed && !app.preview?.joint) {
+        feedback.sound('latch'); feedback.vibrate();
+      }
+      progress();
     } else if (remaining() > 0) app.strapped = null;
     app.scroll = ui().bagScroll;
   }
@@ -165,7 +195,7 @@ export function createPlay(content                , feedback          , now     
   function preview(g         , p       )          {
     const u = ui(), b = u.board;
     if (contains(u.post, g)) return { kind: 'post' };
-    if (p.made && contains(u.tool, g)) return { kind: 'split' };
+    if (canSplit(rules,p) && contains(u.tool, g)) return { kind: 'split' };
     const bag = contains(u.bag, g);
     const tipY = g.y - (g.grab ? 0 : lift);
     const targetYs = [tipY];
@@ -182,14 +212,26 @@ export function createPlay(content                , feedback          , now     
     if (bag) return { kind: 'bag' };
     const f = u.frame;
     const reach = 9 / app.scale;
-    if (!contains({ x:f.x-reach, y:f.y-reach, w:f.w+2*reach, h:f.h+2*reach }, {x:g.x, y:tipY})) return { kind: 'outside' };
+    const jointReach=level().interlocks?.length ? reach*1.6 : reach;
+    if (!contains({ x:f.x-jointReach, y:f.y-jointReach, w:f.w+2*jointReach, h:f.h+2*jointReach }, {x:g.x, y:tipY})) return { kind: 'outside' };
     const s = shape(content.masks[p.type], orientation(p)), a = g.grab ?? grip(s);
     const raw = { x: (g.x-b.x)/b.cell-a.x, y: (tipY-b.y)/b.cell-a.y };
     const map = spaceFor(rules, app.game, p);
     const rounded = {x:Math.round(raw.x) || 0, y:Math.round(raw.y) || 0};
-    const dest = nearestFit(map, s, raw, reach / b.cell);
+    const turn=orientation(p);
+    // Exact legal origins stay reachable, including non-interlocking solver counterexamples.
+    const jointDest=level().interlocks?.length && (nearestFit(map,s,raw,.000001) ??
+      seams().snapToJoint(app.game.pieces,p,turn,map,s,raw,jointReach/b.cell));
+    const dest = jointDest || nearestFit(map,s,raw,reach/b.cell);
     if (!dest) return { kind:'invalid', dest:rounded, blocked:conflicts(map,s,rounded) };
-    return { kind:'valid', dest, from:dest.x !== rounded.x || dest.y !== rounded.y ? raw : undefined };
+    let joint=false;
+    if (g.sounded && level().interlocks?.length) {
+      const pieces=app.game.pieces.map(item=>item===p ? {...p,pose:{...dest,turn}} : item);
+      const matches=seams().joints(pieces,p.id);
+      joint=matches.length>0;
+      flash(matches,g.sounded);
+    }
+    return { kind:'valid', dest, ...(joint ? {joint} : {}), from:dest.x !== rounded.x || dest.y !== rounded.y ? raw : undefined };
   }
   function cancel() {
     const g = app.gesture;
@@ -197,11 +239,11 @@ export function createPlay(content                , feedback          , now     
     app.gesture = null; app.preview = null; app.speed = 0;
   }
   function offerHint() {
-    if (app.gesture || app.ad || app.hint || app.game.phase !== 'packing' || (!remaining())) return;
+    if (app.gesture || app.ad || app.card || app.hint || app.pairHint || app.game.phase !== 'packing' || (!remaining())) return;
     if (app.failures < 8 && app.idle < 90000) return;
     app.failures = 0; app.idle = 0;
     refreshHint();
-    if (app.hint) app.offered = true;
+    if (app.hint || app.pairHint) app.offered = true;
   }
   function tick() {
     const time = now(), elapsed = Math.max(0, time-last);
@@ -209,6 +251,12 @@ export function createPlay(content                , feedback          , now     
     if (app.paused || app.ad || app.album) return;
     const previous = app.time, beforeClock = clock().second;
     app.time += elapsed;
+    if (app.seam && app.time-app.seam.at>=380) app.seam=null;
+    if (app.card) {
+      if (app.cooked && app.time-app.cooked.at>=650) app.cooked=null;
+      if (app.note && app.time>=app.note.until) app.note=null;
+      return;
+    }
     // Count only the part of this frame following a foreground animation.
     const animationEnd = Math.max(app.cooked ? app.cooked.at+650 : 0, app.landing ? app.landing.at+240 : 0,
       app.strapped !== null ? app.strapped+240 : 0);
@@ -287,6 +335,7 @@ export function createPlay(content                , feedback          , now     
     app.closed = app.strapped = null; app.stamped = app.offered = app.postedOnce = false;
     app.note = app.cooked = app.landing = app.zipBack = app.hint = app.shake = null;
     app.glide = null;
+    app.pairHint=app.seam=app.card=null;
     app.scroll = app.speed = pending = 0; app.parcels = app.album = false;
     app.page=city.sections.indexOf(sectionFor(id));
   }
@@ -342,6 +391,7 @@ export function createPlay(content                , feedback          , now     
     const p = hit(content,app.game,u,pos);
     if (p) {
       app.gesture = begin('press',pos,p.id);
+      if (level().interlocks?.length) app.gesture.sounded=new Set(seams().joints(app.game.pieces).map(j=>j.key));
       if (p.pose) app.gesture.grab = { x:(pos.x-u.board.x)/u.board.cell-p.pose.x, y:(pos.y-u.board.y)/u.board.cell-p.pose.y };
       if (app.glide?.id === p.id) app.glide = null;
     }
@@ -381,6 +431,11 @@ export function createPlay(content                , feedback          , now     
     if (photo && app.game.level==='lighthouse-1') feedback.profile?.learn('photo');
     if (app.game.level==='market-1' && piece(id)?.type==='onigiri-nori') feedback.profile?.learn('cook');
     app.cooked={id,at:app.time,photo}; progress(); note(level().items[piece(id) .type]);
+    const recipe=level().recipes.find(r=>r.id===piece(id)?.made?.recipe);
+    if (recipe?.kind==='custom-wrong' && recipe.note) {
+      app.card={id:recipe.note,at:app.time};
+      if (feedback.get && feedback.set) recordNote({get:k=>feedback.get (k),set:(k,v)=>feedback.set (k,v)},recipe.note);
+    }
   }
   function release(g         , pos       ) {
     const p = piece(g.id), v = app.preview;
@@ -408,9 +463,9 @@ export function createPlay(content                , feedback          , now     
     switch (v.kind) {
       case 'merge':
         if (v.target && action(['merge',p.id,v.target])) {
-          const product=piece(v.target) ;
+          const product=piece(v.target) ?? piece(p.id) ;
           const recipe=level().recipes.find(r => r.id===product.made?.recipe);
-          merged(v.target,recipe?.kind==='photo');
+          merged(product.id,recipe?.kind==='photo');
         }
         break;
       case 'valid':
@@ -418,14 +473,17 @@ export function createPlay(content                , feedback          , now     
           if (app.game.level==='market-1' && p.type==='onigiri-nori' && p.place==='bag') feedback.profile?.learn('pack');
           if (v.from) {
             app.glide = {id:p.id,at:app.time,from:v.from};
-            feedback.sound('rotate', .5);
-          } else feedback.sound('drop');
+          }
+          if (!v.joint) {
+            if (v.from) feedback.sound('rotate', .5);
+            else feedback.sound('drop');
+          }
           if (p.place === 'bag') progress();
         }
         break;
       case 'bag': if (p.place === 'box' && action(['unpack',p.id])) { app.failures++; app.hint = null; } break;
       case 'post':
-        if (Object.hasOwn(level().tools ?? {},p.type)) { note(copy.packCamera); break; }
+        if (!canPost(rules,app.game.level,p)) { note(copy.packCamera); break; }
         if (action(['post',p.id])) {
           note(app.postedOnce ? '已寄出 · 点邮票取回' : '寄一件少一星，合盖前可取回',1600);
           app.postedOnce = true; progress();
@@ -439,6 +497,14 @@ export function createPlay(content                , feedback          , now     
   function input(kind       , x        , y        ) {
     tick();
     app.received++;
+    if (app.card && !app.paused) {
+      const card=app.card;
+      if (kind==='down' && app.time-card.at>=cardReadMs) card.press={x,y};
+      if (card.press && Math.hypot(card.press.x-x,card.press.y-y)>8) card.press=undefined;
+      if (kind==='cancel') card.press=undefined;
+      if (kind==='up' && card.press) app.card=null;
+      return;
+    }
     if (kind === 'cancel') { cancel(); return; }
     if (app.ad && kind === 'down' && contains(ui().assist,{x,y})) {
       rewardToken++; app.ad = false; last = now(); note('已取消帮摆'); return;
@@ -456,6 +522,7 @@ export function createPlay(content                , feedback          , now     
   }
   function pause(hidden         ) {
     tick(); cancel(); checkpoint(); app.paused = hidden; last = now();
+    if (app.card) app.card.press=undefined;
     if (hidden && app.ad) { rewardToken++; app.ad = false; }
   }
   return { app, content, select, lesson, level, onward, ending, sectionEnd, clearAge, ui, tick, input, pause, zipProgress, lidProgress, clock };
