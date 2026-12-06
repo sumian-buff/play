@@ -31,16 +31,8 @@
       "shaved-ice"
     ],
     [
-      "mango-chunks",
-      "mango-chunks"
-    ],
-    [
       "raw-squid",
       "raw-squid"
-    ],
-    [
-      "bbq-spice-pack",
-      "bbq-spice-pack"
     ],
     [
       "cap",
@@ -53,6 +45,14 @@
     [
       "sea-salt-jar",
       "sea-salt-jar"
+    ],
+    [
+      "mango-chunks",
+      "mango-chunks"
+    ],
+    [
+      "bbq-spice-pack",
+      "bbq-spice-pack"
     ]
   ],
   "recipes": [

@@ -43,6 +43,11 @@ function inBag(p       )        {
   return { ...p, bagTurn: p.pose?.turn ?? p.bagTurn ?? 0, place: 'bag', pose: null };
 }
 
+export function runProducts(game     )          {
+  // Older saves retain the finished stickers in the box, without a separate list.
+  return game.madeThisRun ?? [...new Set(game.pieces.filter(piece=>piece.made).map(piece=>piece.type))];
+}
+
 // Called on a private draft. A committed merge retains the target instance even for an either-order recipe.
 export function packAction(rules       , game      , action        ) {
   const p = game.pieces.find(piece => piece.id === action[1]);
@@ -84,6 +89,8 @@ export function packAction(rules       , game      , action        ) {
       if (!target) return false;
       const recipe = recipeFor(rules, game, p, target);
       if (!recipe) return false;
+      game.madeThisRun ??= runProducts(game);
+      if (!game.madeThisRun.includes(recipe.result)) game.madeThisRun.push(recipe.result);
       const before = inBag(target);
       target.made = { recipe: recipe.id, target: before,
         ...(recipe.keepSource ? { tool: p.id } : { consumed: inBag(p) }) };
@@ -103,6 +110,7 @@ export function packAction(rules       , game      , action        ) {
     case 'split': {
       const made = p.made;
       if (p.place === 'post' || !made || rules.recipes.find(r => r.id === made.recipe)?.reversible === false) return false;
+      game.madeThisRun ??= runProducts(game);
       Object.assign(p, made.target);
       if (made.consumed) game.pieces.push(made.consumed);
       game.splitCount++;

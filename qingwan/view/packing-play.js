@@ -1,12 +1,11 @@
-const copy = {"lessons":{"cook":"按住米饭，拖到海苔上做饭团","pack":"把饭团拖进箱子","rotate":"点一下物件，转 90 度","hold":"按住袋中物件，看真实大小","photo":"按住相机，拖到灯塔上"},"shoot":"用相机拍下","empty":"相纸用完了","packCamera":"相机要装进箱子","home":"回小屋","carryHome":"提箱回小屋"};
+const copy = {"lessons":{"cook":"按住米饭，拖到海苔上做饭团","pack":"把饭团拖进箱子","rotate":"点一下物件，转 90 度","hold":"按住袋中物件，看真实大小","photo":"按住相机，拖到灯塔上"},"shoot":"用相机拍下","empty":"相纸用完了","packCamera":"相机要装进箱子","home":"回小屋","carryHome":"提箱回小屋","shortSection":{"market":"早市","lighthouse":"灯塔","night-market":"夜市","ferry":"渡轮"},"choose":"选关","clear":"封箱！","skipClear":"轻点收好","record":"新纪录","next":"下一关 ›","replay":"重玩"};
 import { act, nextLevel, startGame } from '../core/game.js';
 import { conflicts, nearestFit, turnedPose } from '../core/geometry.js';
                                                        
                                                             
 import { recipeFor, spaceFor } from '../core/packing.js';
                                                                        
-import { clamp, contains, grip, hit, lift, orientation, packingLayout, shape, stampCenter } from './packing-layout.js';
-                                                
+import { clamp, contains, grip, hit, lift, orientation, packingLayout, shape } from './packing-layout.js';
 import { atAnswer, nextHint } from './packing-hints.js';
 
                                                       
@@ -32,6 +31,11 @@ import { currentLesson } from './tutorial.js';
                                                                 
  
 export const glideMs = 115;
+export const clearTiming = {
+  lid:260, buckle:290, banner:490, stars:[930,1240,1550], stamp:1910,
+  receipt:2180, ready:2560, souvenir:3060, depart:4500
+}         ;
+const starSounds = ['star-1','star-2','star-3']         ;
 export function clockFace(remainingMs        , dayMs        ) {
   const fraction = clamp(remainingMs / dayMs, 0, 1);
   const phase = remainingMs <= 0 ? 'expired' : remainingMs <= 10000 ? 'urgent' : fraction < .25 ? 'warning' : 'day';
@@ -65,12 +69,17 @@ export function createPlay(content                , feedback          , now     
   const ui = () => packingLayout(content, app.game, app.height, app.scroll);
   const lesson = () => currentLesson(app.game,feedback.profile?.data.learned ?? []);
   const level = () => levels[app.game.level];
-  const onward = () => nextLevel(rules,app.game) ?? city.levels[(city.levels.indexOf(app.game.level)+1)%city.levels.length];
-  const ending = () => app.stamped && app.game.level===sectionFor(app.game.level).levels.at(-1) && app.time-app.closed >=1600;
+  const onward = () => city.levels[(city.levels.indexOf(app.game.level)+1)%city.levels.length];
+  const sectionEnd = () => app.game.level===sectionFor(app.game.level).levels.at(-1);
+  const clearAge = () => app.closed===null ? -1 : app.time-app.closed;
+  const ending = () => sectionEnd() && clearAge()>=clearTiming.souvenir;
   const piece = (id         ) => app.game.pieces.find(p => p.id === id);
   const remaining = () => app.game.pieces.filter(p => p.place === 'bag').length;
   const clock = () => clockFace(Math.max(0, app.game.remainingMs - pending), level().dayMs);
   function note(text        , span = 1000, near        ) { app.note = { text, until: app.time + span, near }; }
+  // The receipt's action stays animated while it is on screen, just like a packing prompt.
+  function receiptPrompt() { note(sectionEnd() ? copy.carryHome : copy.next,Infinity); }
+  if (initial.phase==='sealed') receiptPrompt();
   function checkpoint(persist = true) {
     if (!pending) return false;
     app.game = act(rules, app.game, ['elapse', pending]);
@@ -112,7 +121,7 @@ export function createPlay(content                , feedback          , now     
     return true;
   }
   function zipProgress() {
-    if (app.closed !== null) return app.zipFrom + (1-app.zipFrom) * clamp((app.time-app.closed)/260,0,1);
+    if (app.closed !== null) return app.zipFrom + (1-app.zipFrom) * clamp(clearAge()/clearTiming.lid,0,1);
     if (app.gesture?.mode === 'zip') return app.gesture.travel;
     return app.zipBack ? app.zipBack.from * (1-clamp((app.time-app.zipBack.at)/170,0,1))**3 : 0;
   }
@@ -127,9 +136,31 @@ export function createPlay(content                , feedback          , now     
   }
   function closeZip(from        ) {
     if (!action(['seal'])) return false;
-    app.zipFrom = from; app.closed = app.time; app.note = null;
+    app.zipFrom = from; app.closed = app.time;
+    note(copy.skipClear,Infinity);
     if (from === 1) { feedback.sound('latch'); feedback.vibrate(); }
     return true;
+  }
+  function updateClear(previous       ) {
+    if (app.closed===null || app.stamped) return;
+    const age=clearAge(), before=previous-app.closed;
+    const crossed=(beat       ) => before<beat && age>=beat;
+    if (app.zipFrom<1 && crossed(clearTiming.lid)) { feedback.sound('latch'); feedback.vibrate(); }
+    if (crossed(clearTiming.banner)) feedback.sound('clear');
+    const stars=app.game.lastCompletedBox .stars;
+    for (const [i,beat] of clearTiming.stars.entries()) {
+      if (i<stars && crossed(beat)) { feedback.sound(starSounds[i]); feedback.vibrate(); }
+    }
+    if (crossed(clearTiming.stamp)) { feedback.sound('latch',.85); feedback.vibrate(); }
+    if (crossed(clearTiming.ready)) receiptPrompt();
+    // The screen hands a section finale to the story as soon as stamped becomes true.
+    app.stamped = age >= (sectionEnd() ? clearTiming.depart : clearTiming.ready);
+  }
+  function fastForward(age       ) {
+    if (clearAge()<clearTiming.banner) feedback.sound('clear');
+    app.closed=app.time-age;
+    app.stamped=!sectionEnd() || age>=clearTiming.depart;
+    receiptPrompt();
   }
   function preview(g         , p       )          {
     const u = ui(), b = u.board;
@@ -175,7 +206,7 @@ export function createPlay(content                , feedback          , now     
   function tick() {
     const time = now(), elapsed = Math.max(0, time-last);
     last = time;
-    if (app.paused || app.ad) return;
+    if (app.paused || app.ad || app.album) return;
     const previous = app.time, beforeClock = clock().second;
     app.time += elapsed;
     // Count only the part of this frame following a foreground animation.
@@ -194,12 +225,7 @@ export function createPlay(content                , feedback          , now     
     if (app.shake && app.time-app.shake.at >= 240) app.shake = null;
     if (app.glide && app.time-app.glide.at >= glideMs) app.glide = null;
     if (app.landing && app.time-app.landing.at >= 240) { app.landing = null; feedback.sound('drop'); }
-    if (app.closed !== null && app.zipFrom < 1 && previous-app.closed < 260 && app.time-app.closed >= 260) {
-      feedback.sound('latch'); feedback.vibrate();
-    }
-    if (app.closed !== null && !app.stamped && app.time-app.closed >= 860) {
-      app.stamped = true; feedback.sound('finish'); feedback.vibrate();
-    }
+    updateClear(previous);
     if (app.zipBack && app.time-app.zipBack.at >= 170) app.zipBack = null;
     const dt = Math.min(40,elapsed);
     if (app.speed && dt) {
@@ -267,40 +293,35 @@ export function createPlay(content                , feedback          , now     
   function down(pos       ) {
     const u = ui();
     app.speed = 0;
+    if (app.album) {
+      const slot=u.sectionRows.flatMap(row=>row.slots).find(r=>contains(r,pos));
+      if (slot && !(app.game.cleared[slot.id] || slot.id===nextLevel(rules,app.game))) return;
+      app.album=false;
+      if (slot) select(slot.id);
+      return;
+    }
     if (app.game.phase === 'renew-or-home') {
       if (contains(u.zip,pos)) action(['renew','stay-'+app.game.revision]);
       if (contains(u.tool,pos)) action(['home']);
       return;
     }
-    if (app.game.phase==='sealed' && !app.stamped) return;
-    if (app.album || app.stamped) {
-      const direction=contains(u.prevPage,pos)?-1:contains(u.nextPage,pos)?1:0;
-      if (direction) { app.page=clamp(app.page+direction,0,city.sections.length-1); return; }
-      if (contains(u.tool,pos)) { feedback.home?.(); return; }
-    }
-    const small = contains(u.card,pos);
-    const card              = small ? u.card : (app.stamped || app.album) && contains(u.album,pos) ? u.album : null;
-    if (card) {
-      const section=small?sectionFor(app.game.level):city.sections[app.page];
-      const slot = section.levels.map(id => levels[id]).find(l => {
-        const c = stampCenter(card,l.stampSlot,section);
-        return Math.abs(pos.x-c.x)<card.w*.082 && Math.abs(pos.y-c.y)<card.h*.26;
-      });
-      if (slot && (app.game.cleared[slot.id] || slot.id===nextLevel(rules,app.game))) {
-        app.album = false;
-        select(slot.id);
-      } else if (small) {app.album = !app.album; app.page=city.sections.indexOf(section);}
-      app.parcels = false;
+    if (app.closed!==null && clearAge()<clearTiming.ready) {
+      fastForward(clearTiming.ready);
       return;
     }
-    if (app.game.phase === 'home' || app.stamped) {
-      if (contains(u.zip,pos)) {
-        if (app.stamped && sectionFor(app.game.level).levels.at(-1)===app.game.level && !app.album) feedback.home?.();
-        else select(onward());
-      }
+    if (app.closed!==null && sectionEnd() && !app.stamped) {
+      if (contains(u.zip,pos)) fastForward(ending() ? clearTiming.depart : clearTiming.souvenir);
       return;
     }
-    if (app.album) { app.album=false; return; }
+    if (contains(u.card,pos)) { app.album=true; app.parcels=false; return; }
+    if (app.closed!==null) {
+      if (sectionEnd() && contains(u.zip,pos)) feedback.home?.();
+      else if (contains(u.next,pos)) select(onward());
+      else if (contains(u.replay,pos)) select(app.game.level);
+      else if (contains(u.home,pos)) feedback.home?.();
+      return;
+    }
+    if (app.game.phase==='home' && contains(u.zip,pos)) { select(nextLevel(rules,app.game) ?? onward()); return; }
     if (app.game.phase !== 'packing' || app.landing) return;
     if (contains(u.post,pos)) {
       app.parcels = u.parcels.length > 0 && !app.parcels;
@@ -437,6 +458,6 @@ export function createPlay(content                , feedback          , now     
     tick(); cancel(); checkpoint(); app.paused = hidden; last = now();
     if (hidden && app.ad) { rewardToken++; app.ad = false; }
   }
-  return { app, content, select, lesson, level, onward, ending, ui, tick, input, pause, zipProgress, lidProgress, clock };
+  return { app, content, select, lesson, level, onward, ending, sectionEnd, clearAge, ui, tick, input, pause, zipProgress, lidProgress, clock };
 }
                                                         

@@ -33,16 +33,8 @@
       "polaroid-camera"
     ],
     [
-      "boat",
-      "boat"
-    ],
-    [
       "flatbread",
       "flatbread"
-    ],
-    [
-      "fish",
-      "fish"
     ],
     [
       "ferry-ticket-folder",
@@ -51,6 +43,14 @@
     [
       "knit-scarf",
       "knit-scarf"
+    ],
+    [
+      "boat",
+      "boat"
+    ],
+    [
+      "fish",
+      "fish"
     ]
   ],
   "recipes": [

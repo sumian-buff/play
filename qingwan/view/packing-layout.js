@@ -1,6 +1,5 @@
 import { footprint, inside } from '../core/geometry.js';
                                                                   
-                                                     
                                                     
                                                                
 
@@ -9,9 +8,6 @@ export const lift = 34;
 export const clamp = (n        , lo        , hi        ) => Math.max(lo, Math.min(hi, n));
 export function contains(r      , p       ) {
   return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
-}
-export function stampCenter(card      , slot        , section         ) {
-  return {x:card.x+card.w*(section?.slots[slot] ?? .19+slot*.164),y:card.y+card.h*(section?.slotY ?? .68)};
 }
 export function orientation(p       ) { return p.pose?.turn ?? p.bagTurn ?? 0; }
 const shapes = new WeakMap                              ();
@@ -60,14 +56,24 @@ export function packingLayout(content                , game      , height       
     id: p.id, x: inner.x + i % 3 * 113, y: inner.y + Math.floor(i / 3) * 33, w: 110, h: 32
   }));
   const zip = { x: 11, y: height - 56, w: 368, h: 51 };
-  const cardWidth = Math.min(320,(bag.h-43)*352/156);
-  const album = {x:(390-cardWidth)/2,y:bag.y+(bag.h-cardWidth*156/352)/2,w:cardWidth,h:cardWidth*156/352};
-  const prevPage={x:bag.x,y:bag.y+bag.h*.32,w:32,h:bag.h*.36};
-  const nextPage={...prevPage,x:bag.x+bag.w-32};
-  return { prevPage,nextPage,bag, inner, board, frame, tiles, parcels, bagCell, maxScroll, bagScroll, zip, album,
+  const albumHeight = 88 + content.city.sections.length*88;
+  const album = {x:15,y:(height-albumHeight)/2,w:360,h:albumHeight};
+  const closeAlbum = {x:album.x+album.w-53,y:album.y+9,w:44,h:44};
+  const sectionRows = content.city.sections.map((section,index) => {
+    const y = album.y+80+index*88, step = (album.w-28)/section.levels.length;
+    const slots = section.levels.map((id,i) => ({id,x:album.x+14+i*step,y:y+21,w:step,h:52}));
+    return {y,slots};
+  });
+  const receipt = {x:bag.x+12,y:bag.y+10,w:bag.w-24,h:bag.h-20};
+  const next = {x:zip.x,y:zip.y+3,w:158,h:44};
+  const replay = {...next,x:next.x+next.w+5,w:85};
+  const home = {...next,x:replay.x+replay.w+5,w:115};
+  const counter = {x:bag.x+4,y:bag.y-38,w:116,h:62};
+  return {bag, inner, board, frame, tiles, parcels, bagCell, maxScroll, bagScroll, zip, album, closeAlbum, sectionRows,
+    receipt,next,replay,home,counter,
     track: { start: zip.x + 29, end: zip.x + zip.w - 29, y: zip.y + 32, teeth: 24 },
-    post: { x: 310, y: 7, w: 66, h: 88 }, card: { x: 12, y: 9, w: 187, h: 83 },
-    assist: { x: 203, y: 10, w: 51, h: 77 }, clock: { x: 262, y: 72, w: 38, h: 38 },
+    post: { x: 310, y: 7, w: 66, h: 88 }, card: { x: 12, y: 13, w: 138, h: 40 },
+    assist: { x: 203, y: 10, w: 51, h: 77 }, clock: { x: 157, y: 16, w: 38, h: 38 },
     tool: { x: 258, y: bag.y - 46, w: 119, h: 33 } };
 }
                                                              

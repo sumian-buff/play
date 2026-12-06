@@ -30,16 +30,8 @@
       "raw-squid"
     ],
     [
-      "bbq-spice-pack",
-      "bbq-spice-pack"
-    ],
-    [
       "toast",
       "toast"
-    ],
-    [
-      "fried-egg",
-      "fried-egg"
     ],
     [
       "shell-windchime",
@@ -48,6 +40,14 @@
     [
       "folding-fan",
       "folding-fan"
+    ],
+    [
+      "bbq-spice-pack",
+      "bbq-spice-pack"
+    ],
+    [
+      "fried-egg",
+      "fried-egg"
     ]
   ],
   "recipes": [

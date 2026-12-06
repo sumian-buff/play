@@ -35,20 +35,8 @@
       "polaroid-camera"
     ],
     [
-      "coastal-bench",
-      "coastal-bench"
-    ],
-    [
-      "seagull-post",
-      "seagull-post"
-    ],
-    [
       "fresh-lime",
       "fresh-lime"
-    ],
-    [
-      "soda-bottle",
-      "soda-bottle"
     ],
     [
       "tangerine-basket",
@@ -57,6 +45,18 @@
     [
       "map",
       "map"
+    ],
+    [
+      "coastal-bench",
+      "coastal-bench"
+    ],
+    [
+      "seagull-post",
+      "seagull-post"
+    ],
+    [
+      "soda-bottle",
+      "soda-bottle"
     ]
   ],
   "recipes": [

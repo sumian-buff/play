@@ -58,9 +58,10 @@ function seal(rules       , g      ) {
   const packed = g.pieces.filter(p => p.pose).map(p => ({ id: p.id, type: p.type, run: g.run, pose: { ...p.pose  } }));
   const posted = g.pieces.filter(p => p.place === 'post').map(p => ({ id: p.id, type: p.type, run: g.run }));
   const stars = scoreBox(g.splitCount, posted.length);
-  g.lastCompletedBox = { packed, posted, stars, run: g.run, level: g.level, adClaimed: [] };
+  const best = g.cleared[g.level] ?? 0;
+  g.lastCompletedBox = { packed, posted, stars, newRecord: stars>best, run: g.run, level: g.level, adClaimed: [] };
   g.phase = 'sealed';
-  g.cleared[g.level] = Math.max(g.cleared[g.level] ?? 0, stars);
+  g.cleared[g.level] = Math.max(best, stars);
   record(g, { reason: 'seal', level: g.level, stars, amount: 0 });
   if (g.level === rules.economy.startupLevel && !g.startupPaid) {
     record(g, { reason: 'startup', amount: rules.economy.startupFunds });
@@ -128,6 +129,7 @@ function perform(rules       , g      , action        ) {
       g.level = level;
       g.held = null;
       g.splitCount = 0;
+      g.madeThisRun = [];
       g.pieces = openBag(rules, level, g.variant, g.carriedGift);
       g.carriedGift = tripGift(rules, g.pieces);
       g.phase = 'packing';

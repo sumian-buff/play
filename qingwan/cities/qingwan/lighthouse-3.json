@@ -33,16 +33,8 @@
       "polaroid-camera"
     ],
     [
-      "lighthouse",
-      "lighthouse"
-    ],
-    [
       "fresh-lime",
       "fresh-lime"
-    ],
-    [
-      "soda-bottle",
-      "soda-bottle"
     ],
     [
       "enamel-kettle",
@@ -51,6 +43,14 @@
     [
       "sea-salt-jar",
       "sea-salt-jar"
+    ],
+    [
+      "lighthouse",
+      "lighthouse"
+    ],
+    [
+      "soda-bottle",
+      "soda-bottle"
     ]
   ],
   "recipes": [

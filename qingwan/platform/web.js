@@ -1,6 +1,6 @@
 import { mount } from './screen.js';
 import { ticketText } from '../view/suitcase.js';
-const files = {"music":{"memories":"memories.mp3","trouble":"trouble.mp3","qingwan":"home.mp3","market":"market.mp3","lighthouse":"lighthouse.mp3","night-market":"night-market.mp3","ferry":"ferry.mp3","home":"home.mp3","writing":"writing.mp3"},"effects":{"drop":"drop.wav","latch":"latch.wav","finish":"finish.wav","cook":"cook.wav","rotate":"rotate.wav","zip":"zip.wav","buzz":"buzz.wav","message":"message.wav","shutter":"shutter.wav","heartbeat":"heartbeat.wav","crowd":"crowd.wav","applause":"applause.wav","wind":"wind.wav","pen":"pen.wav"}};
+const files = {"music":{"memories":"memories.mp3","trouble":"trouble.mp3","qingwan":"home.mp3","market":"market.mp3","lighthouse":"lighthouse.mp3","night-market":"night-market.mp3","ferry":"ferry.mp3","home":"home.mp3","writing":"writing.mp3"},"effects":{"drop":"drop.wav","latch":"latch.wav","finish":"finish.wav","clear":"clear.wav","star-1":"star-1.wav","star-2":"star-2.wav","star-3":"star-3.wav","cook":"cook.wav","rotate":"rotate.wav","zip":"zip.wav","buzz":"buzz.wav","message":"message.wav","shutter":"shutter.wav","heartbeat":"heartbeat.wav","crowd":"crowd.wav","applause":"applause.wav","wind":"wind.wav","pen":"pen.wav"}};
 import { createAudio } from './audio.js';
                                                      
 
@@ -48,7 +48,13 @@ const game = mount(canvas,{
   reward: () => new Promise(resolve => setTimeout(() => resolve(true),1000))
 }, state => {
   canvas.dataset.phase = state.phase;
-  canvas.setAttribute('aria-label',state.phase === 'city' ? state.city.name+' · '+state.city.stop+'装箱' : state.phase==='home' ? '晴湾小屋' : state.phase==='story' ? '剧情 · 第 '+state.shot+' 镜' : state.creditsOpen ? '音乐署名' : ticketText(state));
+  let label       ;
+  if (state.phase==='story') label=state.panel===undefined ? '剧情 · 第 '+state.shot+' 镜' :
+    '序章漫画 · 第 '+state.shot+' 页'+(state.panel?' · 第 '+state.panel+' 格':'');
+  else if (state.phase==='city') label=state.city.name+' · '+state.city.stop+'装箱';
+  else if (state.phase==='home') label='晴湾小屋';
+  else label=state.creditsOpen ? '音乐署名' : ticketText(state);
+  canvas.setAttribute('aria-label',label);
   canvas.setAttribute('aria-disabled',String(state.phase === 'loading'));
 });
 for (const [event,kind] of Object.entries({pointerdown:'down',pointermove:'move',pointerup:'up',pointercancel:'cancel',lostpointercapture:'cancel'})                    ) {

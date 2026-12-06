@@ -40,36 +40,36 @@
   },
   "bag": [
     [
-      "polaroid-camera",
-      "polaroid-camera"
-    ],
-    [
-      "night-neon-sign",
-      "night-neon-sign"
-    ],
-    [
       "rice",
       "rice"
     ],
     [
-      "raw-squid",
-      "raw-squid"
-    ],
-    [
-      "night-sauce-dish",
-      "night-sauce-dish"
+      "polaroid-camera",
+      "polaroid-camera"
     ],
     [
       "shaved-ice",
       "shaved-ice"
     ],
     [
-      "mango-chunks",
-      "mango-chunks"
+      "raw-squid",
+      "raw-squid"
     ],
     [
       "morning-milk",
       "morning-milk"
+    ],
+    [
+      "night-neon-sign",
+      "night-neon-sign"
+    ],
+    [
+      "mango-chunks",
+      "mango-chunks"
+    ],
+    [
+      "night-sauce-dish",
+      "night-sauce-dish"
     ]
   ],
   "recipes": [

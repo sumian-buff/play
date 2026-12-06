@@ -41,8 +41,20 @@
   },
   "bag": [
     [
+      "rice",
+      "rice"
+    ],
+    [
       "polaroid-camera",
       "polaroid-camera"
+    ],
+    [
+      "morning-milk",
+      "morning-milk"
+    ],
+    [
+      "fish",
+      "fish"
     ],
     [
       "lighthouse",
@@ -53,24 +65,12 @@
       "boat"
     ],
     [
-      "rice",
-      "rice"
-    ],
-    [
-      "fish",
-      "fish"
+      "ginger-sugar-pack",
+      "ginger-sugar-pack"
     ],
     [
       "shiso",
       "shiso"
-    ],
-    [
-      "morning-milk",
-      "morning-milk"
-    ],
-    [
-      "ginger-sugar-pack",
-      "ginger-sugar-pack"
     ]
   ],
   "recipes": [

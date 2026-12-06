@@ -31,16 +31,8 @@
       "toast"
     ],
     [
-      "fried-egg",
-      "fried-egg"
-    ],
-    [
       "flatbread",
       "flatbread"
-    ],
-    [
-      "fish",
-      "fish"
     ],
     [
       "tangerine-basket",
@@ -53,6 +45,14 @@
     [
       "sea-salt-jar",
       "sea-salt-jar"
+    ],
+    [
+      "fried-egg",
+      "fried-egg"
+    ],
+    [
+      "fish",
+      "fish"
     ]
   ],
   "recipes": [

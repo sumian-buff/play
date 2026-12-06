@@ -24,16 +24,8 @@
       "rice"
     ],
     [
-      "clam-pack",
-      "clam-pack"
-    ],
-    [
       "flatbread",
       "flatbread"
-    ],
-    [
-      "fish",
-      "fish"
     ],
     [
       "ceramic-mug",
@@ -42,6 +34,14 @@
     [
       "sea-salt-jar",
       "sea-salt-jar"
+    ],
+    [
+      "clam-pack",
+      "clam-pack"
+    ],
+    [
+      "fish",
+      "fish"
     ]
   ],
   "recipes": [

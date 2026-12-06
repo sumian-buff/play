@@ -1,11 +1,11 @@
-const copy = {"lessons":{"cook":"按住米饭，拖到海苔上做饭团","pack":"把饭团拖进箱子","rotate":"点一下物件，转 90 度","hold":"按住袋中物件，看真实大小","photo":"按住相机，拖到灯塔上"},"shoot":"用相机拍下","empty":"相纸用完了","packCamera":"相机要装进箱子","home":"回小屋","carryHome":"提箱回小屋"};
+const copy = {"lessons":{"cook":"按住米饭，拖到海苔上做饭团","pack":"把饭团拖进箱子","rotate":"点一下物件，转 90 度","hold":"按住袋中物件，看真实大小","photo":"按住相机，拖到灯塔上"},"shoot":"用相机拍下","empty":"相纸用完了","packCamera":"相机要装进箱子","home":"回小屋","carryHome":"提箱回小屋","shortSection":{"market":"早市","lighthouse":"灯塔","night-market":"夜市","ferry":"渡轮"},"choose":"选关","clear":"封箱！","skipClear":"轻点收好","record":"新纪录","next":"下一关 ›","replay":"重玩"};
 import { drawTutorial } from './tutorial.js';
                                                                  
                                               
-import { nextLevel } from '../core/game.js';
                                                      
-import { glideMs } from './packing-play.js';
-import { clamp, grip, lift, orientation, shape, stampCenter } from './packing-layout.js';
+import { clearTiming, glideMs } from './packing-play.js';
+import { chapterSheet, chapterTicket, clearOnCase, receipt } from './packing-paper.js';
+import { clamp, grip, lift, orientation, shape } from './packing-layout.js';
                                                 
 
                                     
@@ -179,30 +179,7 @@ export function drawPacking(c     , play             ) {
     }
     if (age<650 && !app.cooked?.photo) cooking(c,cx,cy,age);
   }
-  const cardOpen = app.stamped || app.album;
-  const next = nextLevel(content.rules,game);
-  function card(r      , large = false) {
-    const shown=large?city.sections[app.page]:section;
-    image(shown.card,r);
-    const [head,tail] = large ? [shown.name,'点章位选关'] : [city.name,section.name];
-    if (shown.titleSplit) {
-      ink(c,head,r.x+r.w*.28,r.y+r.h*.315,r.w*.064);
-      ink(c,tail,r.x+r.w*.75,r.y+r.h*.315,r.w*.064);
-    } else ink(c,head+' · '+tail,r.x+r.w*.51,r.y+r.h*.315,r.w*.064);
-    for (const id of shown.levels) {
-      const slot = content.levels[id].stampSlot, {x,y} = stampCenter(r,slot,shown);
-      const stars = game.cleared[id];
-      if (stars && !(id===game.level && app.closed!==null && !app.stamped)) {
-        const t = id===game.level && app.stamped ? clamp((app.time-app.closed -860)/180,0,1) : 1;
-        const d = r.w*.118*(1+.45*(1-t));
-        c.save(); c.translate(x,y-r.h*.045-(1-t)*5); c.rotate(-.09);
-        image(shown.stamp,{x:-d/2,y:-d/2,w:d,h:d}); c.restore();
-        ink(c,'★'.repeat(stars),x,y+r.h*.108,r.w*.052,'#723916');
-      } else {
-        ink(c,String(city.levels.indexOf(id)+1),x,y,r.w*.074,id===next ? '#8d3726' : '#ac9070');
-      }
-    }
-  }
+  const sealed=app.closed!==null, age=play.clearAge();
   c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
   const bg = pictures[section.background]                    ;
   const bgScale = Math.max(390/bg.width,app.height/bg.height);
@@ -213,8 +190,7 @@ export function drawPacking(c     , play             ) {
     c.fillStyle = 'rgba(224,117,52,'+dusk*.36+')'; c.fillRect(0,0,390,app.height);
     c.fillStyle = 'rgba(54,57,103,'+dusk*dusk*.46+')'; c.fillRect(0,0,390,app.height);
   }
-  card(u.card);
-  tag({x:12,y:94,w:185,h:25},'第'+(city.levels.indexOf(level.id)+1)+'关 · '+level.name,13);
+  chapterTicket(c,play,u.card,section);
   pocketWatch(c,u.clock,clock,app.time);
   image('post-stamp-slot',u.post);
   const postLabel = game.phase === 'packing' ? '取回 ' : '已寄 ';
@@ -222,65 +198,73 @@ export function drawPacking(c     , play             ) {
   c.save();
   const snug = app.strapped === null ? Infinity : app.time-app.strapped;
   if (snug<350) c.translate(Math.sin(snug/21)*3*(1-snug/350),Math.sin(snug/31)*(1-snug/350));
+  const impact=age-(app.zipFrom===1 ? 0 : clearTiming.lid);
+  if (sealed && impact>=0 && impact<280) {
+    const t=impact/280, squash=Math.sin(t*2*Math.PI)*(1-t)**2;
+    const x=f.x+f.w/2,y=f.y+f.h;
+    c.translate(x,y); c.scale(1+.032*squash,1-.086*squash); c.translate(-x,-y);
+  }
   c.save(); shadow(c,7); image('case',f); c.restore();
-  // The painted case has rounded inner corners. Use its fabric inside the actual board.
-  const lining = pictures.case                    ;
-  c.drawImage(lining,lining.width*.13,lining.height*.15,lining.width*.74,lining.height*.70,b.x,b.y,b.w,b.h);
-  if (level.box.rows) {
-    let rim = shellRims.get(level.box.rows);
-    if (!rim) {
-      rim = shape(level.box.rows.map(row => row.replace(/[.#]/g, ch => ch === '.' ? '#' : '.')),0);
-      shellRims.set(level.box.rows,rim);
-    }
-    stampShape(c,rim.spans,b.x,b.y,b.cell,'rgba(66,43,31,.82)');
-  }
-  for (const part of level.box.fittings) {
-    const s = shape(masks[part.art],0);
-    image(part.art,{x:b.x+part.x*b.cell,y:b.y+part.y*b.cell,w:s.w*b.cell,h:s.h*b.cell});
-  }
-  c.save();
-  traceOutline(c,content.rules.levels[game.level].box,b.x,b.y,b.cell);
-  c.strokeStyle='#362c22'; c.lineWidth=2.5; c.stroke();
-  c.setLineDash([2.6,2]); c.strokeStyle='#e9ca94'; c.lineWidth=1.3; c.stroke(); c.restore();
-  const clue = app.hint;
-  if (clue && !clue.mix) stampShape(c,shape(masks[clue.type],clue.turn).spans,b.x+clue.x*b.cell,b.y+clue.y*b.cell,b.cell,'rgba(255,236,181,.4)');
-  if (v?.dest && held) {
-    const s = shape(masks[held.type],orientation(held)), x=b.x+v.dest.x*b.cell, y=b.y+v.dest.y*b.cell;
-    stampShape(c,s.spans,x,y,b.cell,'rgba(255,235,183,.30)');
-    if (v.kind==='valid') {
-      traceOutline(c,s.rows,x,y,b.cell);
-      c.lineWidth=1.65; c.strokeStyle='#ffedb7'; c.stroke();
-    }
-  }
-  for (const p of game.pieces) {
-    if (!p.pose || (held?.id === p.id && g?.mode === 'drag')) continue;
-    const s = shape(masks[p.type],p.pose.turn);
-    piece(p,b.x+(p.pose.x+s.w/2)*b.cell,b.y+(p.pose.y+s.h/2)*b.cell,b.cell);
-  }
-  if (app.strapped !== null) straps(c,b,app.time-app.strapped);
   const lid = play.lidProgress();
+  if (lid<1) {
+    // The painted case has rounded inner corners. Use its fabric inside the actual board.
+    const lining = pictures.case                    ;
+    c.drawImage(lining,lining.width*.13,lining.height*.15,lining.width*.74,lining.height*.70,b.x,b.y,b.w,b.h);
+    if (level.box.rows) {
+      let rim = shellRims.get(level.box.rows);
+      if (!rim) {
+        rim = shape(level.box.rows.map(row => row.replace(/[.#]/g, ch => ch === '.' ? '#' : '.')),0);
+        shellRims.set(level.box.rows,rim);
+      }
+      stampShape(c,rim.spans,b.x,b.y,b.cell,'rgba(66,43,31,.82)');
+    }
+    for (const part of level.box.fittings) {
+      const s = shape(masks[part.art],0);
+      image(part.art,{x:b.x+part.x*b.cell,y:b.y+part.y*b.cell,w:s.w*b.cell,h:s.h*b.cell});
+    }
+    c.save();
+    traceOutline(c,content.rules.levels[game.level].box,b.x,b.y,b.cell);
+    c.strokeStyle='#362c22'; c.lineWidth=2.5; c.stroke();
+    c.setLineDash([2.6,2]); c.strokeStyle='#e9ca94'; c.lineWidth=1.3; c.stroke(); c.restore();
+    const clue = app.hint;
+    if (clue && !clue.mix) stampShape(c,shape(masks[clue.type],clue.turn).spans,b.x+clue.x*b.cell,b.y+clue.y*b.cell,b.cell,'rgba(255,236,181,.4)');
+    if (v?.dest && held) {
+      const s = shape(masks[held.type],orientation(held)), x=b.x+v.dest.x*b.cell, y=b.y+v.dest.y*b.cell;
+      stampShape(c,s.spans,x,y,b.cell,'rgba(255,235,183,.30)');
+      if (v.kind==='valid') {
+        traceOutline(c,s.rows,x,y,b.cell);
+        c.lineWidth=1.65; c.strokeStyle='#ffedb7'; c.stroke();
+      }
+    }
+    for (const p of game.pieces) {
+      if (!p.pose || (held?.id === p.id && g?.mode === 'drag')) continue;
+      const s = shape(masks[p.type],p.pose.turn);
+      piece(p,b.x+(p.pose.x+s.w/2)*b.cell,b.y+(p.pose.y+s.h/2)*b.cell,b.cell);
+    }
+    if (app.strapped !== null) straps(c,b,app.time-app.strapped);
+  }
   if (lid>0) {
-    const age = app.closed===null ? Infinity : app.time-app.closed-(app.zipFrom===1 ? 0 : 260);
-    const bump = age>=0 && age<125 ? Math.sin(age/15)*1.8*(1-age/125) : 0;
     c.save(); shadow(c,5+5*(1-lid));
-    image('lid',{...f,y:f.y+f.h*(1-lid)+bump,h:f.h*lid}); c.restore();
+    image('lid',{...f,y:f.y+f.h*(1-lid),h:f.h*lid}); c.restore();
     const seam=f.y+f.h-6, end=f.x+11+(f.w-22)*lid;
     c.beginPath(); c.moveTo(f.x+11,seam); c.lineTo(end,seam);
     c.strokeStyle='#4c3826'; c.lineWidth=3; c.stroke();
     c.setLineDash([1.4,2.3]); c.lineWidth=2; c.strokeStyle='#ecc27a'; c.stroke(); c.setLineDash([]);
   }
-  if (app.closed !== null) {
-    if (app.stamped && level.id===section.levels.at(-1)) {
+  if (sealed) {
+    if (age>=clearTiming.buckle) straps(c,b,age-clearTiming.buckle);
+    clearOnCase(c,play,f,section);
+    if (play.ending()) {
       const w = Math.min(f.w*.85,260), h = w*.38, x = (390-w)/2, y = b.y+b.h*.43-h/2;
       image('reset-tag',{x,y,w,h});
-      const press = clamp((app.time-app.closed -860)/220,0,1);
+      const press = clamp((age-clearTiming.souvenir)/220,0,1);
       const d = h*.86*(1+.36*(1-press)**2);
       c.save(); c.translate(x+w*.32,y+h*.5-(1-press)*8); c.rotate(-.065);
       c.globalAlpha = .6+.4*press;
       image(section.gold,{x:-d/2,y:-d*.48,w:d,h:d*270/280}); c.restore();
-      ink(c,section.name+(play.ending()?'逛完了':'大邮戳'),x+w*.69,y+h*.50,w*.077);
+      ink(c,section.name+'逛完了',x+w*.69,y+h*.50,w*.077);
       const reward = section.souvenir;
-      if (play.ending() && reward && game.claimedUnique.includes(reward)) {
+      if (reward && game.claimedUnique.includes(reward)) {
         const badgeY = y+h+3;
         tag({x:x+w*.17,y:badgeY+4,w:w*.81,h:36},section.souvenirName,13);
         image(reward,{x:x+w*.10,y:badgeY-7,w:40,h:50});
@@ -289,14 +273,8 @@ export function drawPacking(c     , play             ) {
   }
   c.restore();
   image('paper-bag',u.bag);
-  if (cardOpen) {
-    card(u.album,true);
-    if (app.page>0) tag(u.prevPage,'‹',21);
-    if (app.page<city.sections.length-1) tag(u.nextPage,'›',21);
-    // At a section's end the zip slot already reads "提箱回小屋"; one way home is enough.
-    if (!(app.stamped && section.levels.at(-1)===game.level && !app.album)) tag(u.tool,copy.home);
-    if (app.stamped) ink(c,'本箱 '+'★'.repeat(game.lastCompletedBox?.stars ?? 0),195,u.bag.y+u.bag.h-14,14,'#794321');
-  } else if (app.parcels) {
+  if (sealed) receipt(c,play,u.receipt);
+  else if (app.parcels) {
     ink(c,'点一件取回',195,u.bag.y+18,15);
     for (const tile of u.parcels) {
       const p = game.pieces.find(p => p.id === tile.id) , s = shape(masks[p.type],orientation(p));
@@ -322,12 +300,14 @@ export function drawPacking(c     , play             ) {
     }
   }
   // Turn the luggage tag sideways: the loop stays on the left, the ink is upright.
-  c.save(); c.translate(u.bag.x+62,u.bag.y-7); c.rotate(-.055);
-  c.save(); c.rotate(-Math.PI/2); image('bag-tag-counter',{x:-28,y:-56,w:56,h:112}); c.restore();
-  ink(c,'袋中还剩',15,-8,13); ink(c,count+' 件',15,9,16); c.restore();
-  if (!app.parcels && !cardOpen) drawTutorial(c,play);
+  if (!sealed) {
+    c.save(); c.translate(u.counter.x+u.counter.w/2,u.counter.y+u.counter.h/2); c.rotate(-.055);
+    c.save(); c.rotate(-Math.PI/2); image('bag-tag-counter',{x:-28,y:-56,w:56,h:112}); c.restore();
+    ink(c,'袋中还剩',15,-8,13); ink(c,count+' 件',15,9,16); c.restore();
+  }
+  if (!app.parcels && !app.album) drawTutorial(c,play);
   const z = u.zip, track = u.track;
-  if (game.phase === 'packing' || (app.closed !== null && !app.stamped)) {
+  if (game.phase === 'packing' || (sealed && age<clearTiming.banner)) {
     image('zip-button',z);
     const fraction = play.zipProgress();
     const leather = pictures['zip-button']                    ;
@@ -346,10 +326,20 @@ export function drawPacking(c     , play             ) {
     const x = track.start+fraction*(track.end-track.start);
     c.drawImage(leather,leather.width*.102,leather.height*.35,leather.width*.047,leather.height*.55,
       x-8,track.y-6,16,19);
-  } else tag(z,game.phase==='renew-or-home' ? '再住一晚' : app.stamped && section.levels.at(-1)===game.level && !app.album ? copy.carryHome : '去第'+(city.levels.indexOf(play.onward())+1)+'关 ›',17);
+  } else if (sealed && age<clearTiming.ready) {
+    tag({x:137,y:z.y+8,w:116,h:33},app.note .text,13);
+  } else if (sealed) {
+    const primary=play.sectionEnd() ? z : u.next;
+    const breath=(1-Math.cos((age-clearTiming.ready)*Math.PI/950))/2;
+    const pulse=1+.018*breath;
+    c.save(); c.translate(primary.x+primary.w/2,primary.y+primary.h/2); c.scale(pulse,pulse);
+    c.shadowColor='rgba(246,205,135,'+(.14+.18*breath)+')'; c.shadowBlur=3+5*breath;
+    tag({x:-primary.w/2,y:-primary.h/2,w:primary.w,h:primary.h},app.note .text,17); c.restore();
+    if (!play.sectionEnd()) {tag(u.replay,copy.replay,14); tag(u.home,copy.home,14);}
+  } else tag(z,game.phase==='renew-or-home' ? '再住一晚' : copy.next,17);
   if (game.phase === 'renew-or-home') { tag(u.tool,'回家'); ink(c,'今日收获',195,u.inner.y+15,24); }
   else if (held?.made && g?.mode === 'drag') tag(u.tool,'拆回原料');
-  if (!cardOpen && !app.parcels && game.phase==='packing' && app.offered && count) assistTag(c,u.assist,app.ad);
+  if (!app.album && !app.parcels && game.phase==='packing' && app.offered && count) assistTag(c,u.assist,app.ad);
   if (g && held && (g.mode === 'drag' || (g.mode === 'press' && held.place==='bag'))) {
     const s = shape(masks[held.type],orientation(held)), a = g.grab ?? grip(s);
     const tipY = g.y-(g.grab ? 0 : lift);
@@ -364,16 +354,17 @@ export function drawPacking(c     , play             ) {
       ink(c,'✦',g.x+19,tipY-23,15,'#a66632');
     }
   }
-  if (!cardOpen && game.phase==='packing') {
+  if (!app.album && game.phase==='packing') {
     const mix = app.hint?.mix;
     const message = app.note?.text ?? (mix && level.recipes.some(r => r.kind==='photo' && r.result===mix.result) ? copy.shoot+level.items[mix.to] : mix ? level.items[mix.from]+' + '+level.items[mix.to]+' → '+level.items[mix.result] : null);
     const near = app.note?.near;
     if (message) tag(near ? {x:clamp(near.x-49,12,280),y:Math.max(119,near.y-37),w:98,h:29} :
-      {x:12,y:u.bag.y-46,w:held?.made && g?.mode==='drag' ? 234 : 289,h:32},message,14);
+      {x:131,y:u.bag.y-(held?.made && g?.mode==='drag' ? 80:47),w:246,h:30},message,14);
   }
   if (app.cooked?.photo) {
     const flash=1-clamp((app.time-app.cooked.at)/210,0,1);
     c.fillStyle='rgba(255,250,231,'+.75*flash+')'; c.fillRect(0,0,390,app.height);
   }
+  if (app.album) chapterSheet(c,play,u);
   c.restore();
 }

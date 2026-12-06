@@ -1,7 +1,7 @@
                                                        
 
-                                                                                        
-export function createPlayer(story      , output       , finish           ) {
+                                                                                                    
+export function createPlayer(story      , output            , finish           ) {
   let index=0, elapsed=0, cueIndex=0, done=false;
   function cues() {
     const sounds=story.shots[index].sounds ?? [];
@@ -32,6 +32,6 @@ export function createPlayer(story      , output       , finish           ) {
     if (typeof hold==='number' && elapsed>=hold) next();
   }
   begin();
-  return {story, next,skip,tick, get index(){ return index; }, get elapsed(){ return elapsed; }};
+  return {kind:'shots'         ,story, next,skip,tick, get index(){ return index; }, get elapsed(){ return elapsed; }};
 }
                                                      
