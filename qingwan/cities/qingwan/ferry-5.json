@@ -1,0 +1,190 @@
+{
+  "id": "ferry-5",
+  "name": "晴湾第一篇游记",
+  "art": "ferry",
+  "stampSlot": 4,
+  "box": {
+    "width": 260,
+    "height": 240,
+    "fittings": [
+      {
+        "art": "liner-t-divider",
+        "x": 52,
+        "y": 114
+      },
+      {
+        "art": "liner-handle-groove",
+        "x": 0,
+        "y": 205
+      }
+    ]
+  },
+  "tools": {
+    "polaroid-camera": 2
+  },
+  "items": {
+    "polaroid-camera": "晴湾拍立得",
+    "lighthouse": "红白灯塔",
+    "boat": "木壳渡轮",
+    "rice": "热米饭",
+    "fish": "晴湾小银鱼",
+    "shiso": "紫苏叶",
+    "morning-milk": "鲜奶瓶",
+    "ginger-sugar-pack": "老姜红糖",
+    "photo-lighthouse": "灯塔照片",
+    "photo-boat": "渡轮照片",
+    "ginger-milk-tea": "姜汁热奶茶",
+    "fish-rice": "鱼肉饭",
+    "shiso-fish": "紫苏鱼",
+    "shiso-rice": "紫苏饭",
+    "shiso-fish-bento": "紫苏鱼便当"
+  },
+  "bag": [
+    [
+      "polaroid-camera",
+      "polaroid-camera"
+    ],
+    [
+      "lighthouse",
+      "lighthouse"
+    ],
+    [
+      "boat",
+      "boat"
+    ],
+    [
+      "rice",
+      "rice"
+    ],
+    [
+      "fish",
+      "fish"
+    ],
+    [
+      "shiso",
+      "shiso"
+    ],
+    [
+      "morning-milk",
+      "morning-milk"
+    ],
+    [
+      "ginger-sugar-pack",
+      "ginger-sugar-pack"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "photo-lighthouse",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "lighthouse",
+      "result": "photo-lighthouse",
+      "keepSource": true
+    },
+    {
+      "id": "photo-boat",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "boat",
+      "result": "photo-boat",
+      "keepSource": true
+    },
+    {
+      "id": "morning-milk-with-ginger-sugar-pack",
+      "kind": "cook",
+      "from": "morning-milk",
+      "to": "ginger-sugar-pack",
+      "result": "ginger-milk-tea",
+      "order": "either"
+    },
+    {
+      "id": "rice-with-fish",
+      "kind": "cook",
+      "from": "rice",
+      "to": "fish",
+      "result": "fish-rice",
+      "order": "either"
+    },
+    {
+      "id": "fish-with-shiso",
+      "kind": "cook",
+      "from": "fish",
+      "to": "shiso",
+      "result": "shiso-fish",
+      "order": "either"
+    },
+    {
+      "id": "rice-with-shiso",
+      "kind": "cook",
+      "from": "rice",
+      "to": "shiso",
+      "result": "shiso-rice",
+      "order": "either"
+    },
+    {
+      "id": "fish-rice-with-shiso",
+      "kind": "cook",
+      "from": "fish-rice",
+      "to": "shiso",
+      "result": "shiso-fish-bento",
+      "order": "either"
+    },
+    {
+      "id": "shiso-fish-with-rice",
+      "kind": "cook",
+      "from": "shiso-fish",
+      "to": "rice",
+      "result": "shiso-fish-bento",
+      "order": "either"
+    },
+    {
+      "id": "shiso-rice-with-fish",
+      "kind": "cook",
+      "from": "shiso-rice",
+      "to": "fish",
+      "result": "shiso-fish-bento",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "polaroid-camera",
+      "x": 0,
+      "y": 0,
+      "turn": 1
+    },
+    {
+      "type": "photo-lighthouse",
+      "x": 0,
+      "y": 142,
+      "turn": 1
+    },
+    {
+      "type": "photo-boat",
+      "x": 137,
+      "y": 143,
+      "turn": 1
+    },
+    {
+      "type": "shiso-fish-bento",
+      "x": 104,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "ginger-milk-tea",
+      "x": 198,
+      "y": 59,
+      "turn": 0
+    }
+  ],
+  "hintOrder": [
+    3,
+    0,
+    4,
+    2,
+    1
+  ],
+  "dayMs": 1200000
+}

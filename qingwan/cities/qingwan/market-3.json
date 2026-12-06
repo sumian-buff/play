@@ -1,0 +1,98 @@
+{
+  "id": "market-3",
+  "name": "早市两份餐",
+  "art": "market",
+  "stampSlot": 2,
+  "box": {
+    "width": 250,
+    "height": 180,
+    "fittings": []
+  },
+  "items": {
+    "rice": "热米饭",
+    "clam-pack": "网兜鲜蛤蜊",
+    "flatbread": "手擀薄面饼",
+    "fish": "晴湾小银鱼",
+    "ceramic-mug": "小陶杯",
+    "sea-salt-jar": "海盐罐",
+    "clam-soup": "蛤蜊浓汤碗",
+    "grilled-fish-roll": "烤银鱼卷"
+  },
+  "bag": [
+    [
+      "rice",
+      "rice"
+    ],
+    [
+      "clam-pack",
+      "clam-pack"
+    ],
+    [
+      "flatbread",
+      "flatbread"
+    ],
+    [
+      "fish",
+      "fish"
+    ],
+    [
+      "ceramic-mug",
+      "ceramic-mug"
+    ],
+    [
+      "sea-salt-jar",
+      "sea-salt-jar"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "rice-with-clam",
+      "kind": "cook",
+      "from": "rice",
+      "to": "clam-pack",
+      "result": "clam-soup",
+      "order": "either"
+    },
+    {
+      "id": "flatbread-with-fish",
+      "kind": "cook",
+      "from": "flatbread",
+      "to": "fish",
+      "result": "grilled-fish-roll",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "clam-soup",
+      "x": 0,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "grilled-fish-roll",
+      "x": 0,
+      "y": 113,
+      "turn": 0
+    },
+    {
+      "type": "ceramic-mug",
+      "x": 130,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "sea-salt-jar",
+      "x": 173,
+      "y": 84,
+      "turn": 0
+    }
+  ],
+  "hintOrder": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "dayMs": 1200000
+}

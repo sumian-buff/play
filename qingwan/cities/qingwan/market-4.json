@@ -1,0 +1,116 @@
+{
+  "id": "market-4",
+  "name": "阿婆的竹篮",
+  "art": "market",
+  "stampSlot": 3,
+  "box": {
+    "width": 240,
+    "height": 255,
+    "fittings": [
+      {
+        "art": "liner-handle-groove",
+        "x": 0,
+        "y": 220
+      }
+    ]
+  },
+  "items": {
+    "toast": "厚切吐司",
+    "fried-egg": "太阳煎蛋",
+    "flatbread": "手擀薄面饼",
+    "fish": "晴湾小银鱼",
+    "tangerine-basket": "阿婆的橘子篮",
+    "enamel-kettle": "搪瓷手冲壶",
+    "sea-salt-jar": "海盐罐",
+    "egg-sandwich": "厚蛋三明治",
+    "grilled-fish-roll": "烤银鱼卷"
+  },
+  "bag": [
+    [
+      "toast",
+      "toast"
+    ],
+    [
+      "fried-egg",
+      "fried-egg"
+    ],
+    [
+      "flatbread",
+      "flatbread"
+    ],
+    [
+      "fish",
+      "fish"
+    ],
+    [
+      "tangerine-basket",
+      "tangerine-basket"
+    ],
+    [
+      "enamel-kettle",
+      "enamel-kettle"
+    ],
+    [
+      "sea-salt-jar",
+      "sea-salt-jar"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "toast-with-egg",
+      "kind": "cook",
+      "from": "toast",
+      "to": "fried-egg",
+      "result": "egg-sandwich",
+      "order": "either"
+    },
+    {
+      "id": "flatbread-with-fish",
+      "kind": "cook",
+      "from": "flatbread",
+      "to": "fish",
+      "result": "grilled-fish-roll",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "egg-sandwich",
+      "x": 89,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "grilled-fish-roll",
+      "x": 188,
+      "y": 55,
+      "turn": 3
+    },
+    {
+      "type": "tangerine-basket",
+      "x": 65,
+      "y": 61,
+      "turn": 0
+    },
+    {
+      "type": "enamel-kettle",
+      "x": 1,
+      "y": 0,
+      "turn": 1
+    },
+    {
+      "type": "sea-salt-jar",
+      "x": 0,
+      "y": 126,
+      "turn": 0
+    }
+  ],
+  "hintOrder": [
+    2,
+    1,
+    0,
+    3,
+    4
+  ],
+  "dayMs": 1200000
+}

@@ -1,0 +1,154 @@
+{
+  "id": "lighthouse-6",
+  "name": "灯塔守望者",
+  "art": "lighthouse",
+  "stampSlot": 5,
+  "box": {
+    "width": 240,
+    "height": 240,
+    "fittings": [
+      {
+        "art": "liner-handle-groove",
+        "x": 0,
+        "y": 205
+      },
+      {
+        "art": "liner-corner-pad",
+        "x": 156,
+        "y": 156
+      }
+    ]
+  },
+  "tools": {
+    "polaroid-camera": 2
+  },
+  "items": {
+    "polaroid-camera": "晴湾拍立得",
+    "lighthouse": "红白灯塔",
+    "lighthouse-mailbox": "灯塔邮筒",
+    "toast": "厚切吐司",
+    "blueberry-jam": "蓝莓果酱",
+    "fresh-lime": "鲜切青柠",
+    "soda-bottle": "玻璃汽水瓶",
+    "map": "海港折图",
+    "photo-lighthouse": "灯塔照片",
+    "photo-lighthouse-mailbox": "邮筒照片",
+    "jam-toast-box": "果酱野餐盒",
+    "lime-sea-soda": "青柠海盐汽水"
+  },
+  "bag": [
+    [
+      "polaroid-camera",
+      "polaroid-camera"
+    ],
+    [
+      "lighthouse",
+      "lighthouse"
+    ],
+    [
+      "lighthouse-mailbox",
+      "lighthouse-mailbox"
+    ],
+    [
+      "toast",
+      "toast"
+    ],
+    [
+      "blueberry-jam",
+      "blueberry-jam"
+    ],
+    [
+      "fresh-lime",
+      "fresh-lime"
+    ],
+    [
+      "soda-bottle",
+      "soda-bottle"
+    ],
+    [
+      "map",
+      "map"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "photo-lighthouse",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "lighthouse",
+      "result": "photo-lighthouse",
+      "keepSource": true
+    },
+    {
+      "id": "photo-lighthouse-mailbox",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "lighthouse-mailbox",
+      "result": "photo-lighthouse-mailbox",
+      "keepSource": true
+    },
+    {
+      "id": "toast-with-blueberry-jam",
+      "kind": "cook",
+      "from": "toast",
+      "to": "blueberry-jam",
+      "result": "jam-toast-box",
+      "order": "either"
+    },
+    {
+      "id": "fresh-lime-with-soda-bottle",
+      "kind": "cook",
+      "from": "fresh-lime",
+      "to": "soda-bottle",
+      "result": "lime-sea-soda",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "polaroid-camera",
+      "x": 55,
+      "y": 81,
+      "turn": 1
+    },
+    {
+      "type": "photo-lighthouse",
+      "x": 0,
+      "y": 133,
+      "turn": 0
+    },
+    {
+      "type": "photo-lighthouse-mailbox",
+      "x": 160,
+      "y": 106,
+      "turn": 1
+    },
+    {
+      "type": "jam-toast-box",
+      "x": 135,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "lime-sea-soda",
+      "x": 3,
+      "y": 49,
+      "turn": 0
+    },
+    {
+      "type": "map",
+      "x": 0,
+      "y": 0,
+      "turn": 0
+    }
+  ],
+  "hintOrder": [
+    0,
+    3,
+    5,
+    2,
+    1,
+    4
+  ],
+  "dayMs": 1200000
+}

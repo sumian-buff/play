@@ -1,0 +1,181 @@
+{
+  "id": "night-6",
+  "name": "夜市大满贯",
+  "art": "night-market",
+  "stampSlot": 5,
+  "box": {
+    "width": 260,
+    "height": 210,
+    "fittings": [
+      {
+        "art": "liner-half-divider",
+        "x": 175,
+        "y": 0
+      },
+      {
+        "art": "liner-corner-pad",
+        "x": 176,
+        "y": 126
+      }
+    ]
+  },
+  "tools": {
+    "polaroid-camera": 1
+  },
+  "items": {
+    "polaroid-camera": "晴湾拍立得",
+    "night-neon-sign": "霓虹招牌",
+    "rice": "热米饭",
+    "raw-squid": "小鱿鱼",
+    "night-sauce-dish": "秘制酱碟",
+    "shaved-ice": "碎冰碗",
+    "mango-chunks": "蜜渍芒果",
+    "morning-milk": "鲜奶瓶",
+    "photo-night-neon-sign": "招牌照片",
+    "mango-shaved-ice": "芒果绵绵冰",
+    "squid-rice": "鱿鱼盖饭",
+    "sauce-squid": "酱烤鱿鱼",
+    "sauce-rice": "秘制酱拌饭",
+    "night-seafood-don": "海鲜铁板盖饭"
+  },
+  "bag": [
+    [
+      "polaroid-camera",
+      "polaroid-camera"
+    ],
+    [
+      "night-neon-sign",
+      "night-neon-sign"
+    ],
+    [
+      "rice",
+      "rice"
+    ],
+    [
+      "raw-squid",
+      "raw-squid"
+    ],
+    [
+      "night-sauce-dish",
+      "night-sauce-dish"
+    ],
+    [
+      "shaved-ice",
+      "shaved-ice"
+    ],
+    [
+      "mango-chunks",
+      "mango-chunks"
+    ],
+    [
+      "morning-milk",
+      "morning-milk"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "photo-night-neon-sign",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "night-neon-sign",
+      "result": "photo-night-neon-sign",
+      "keepSource": true
+    },
+    {
+      "id": "shaved-ice-with-mango-chunks",
+      "kind": "cook",
+      "from": "shaved-ice",
+      "to": "mango-chunks",
+      "result": "mango-shaved-ice",
+      "order": "either"
+    },
+    {
+      "id": "rice-with-raw-squid",
+      "kind": "cook",
+      "from": "rice",
+      "to": "raw-squid",
+      "result": "squid-rice",
+      "order": "either"
+    },
+    {
+      "id": "raw-squid-with-night-sauce-dish",
+      "kind": "cook",
+      "from": "raw-squid",
+      "to": "night-sauce-dish",
+      "result": "sauce-squid",
+      "order": "either"
+    },
+    {
+      "id": "rice-with-night-sauce-dish",
+      "kind": "cook",
+      "from": "rice",
+      "to": "night-sauce-dish",
+      "result": "sauce-rice",
+      "order": "either"
+    },
+    {
+      "id": "squid-rice-with-night-sauce-dish",
+      "kind": "cook",
+      "from": "squid-rice",
+      "to": "night-sauce-dish",
+      "result": "night-seafood-don",
+      "order": "either"
+    },
+    {
+      "id": "sauce-squid-with-rice",
+      "kind": "cook",
+      "from": "sauce-squid",
+      "to": "rice",
+      "result": "night-seafood-don",
+      "order": "either"
+    },
+    {
+      "id": "sauce-rice-with-raw-squid",
+      "kind": "cook",
+      "from": "sauce-rice",
+      "to": "raw-squid",
+      "result": "night-seafood-don",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "polaroid-camera",
+      "x": 84,
+      "y": 78,
+      "turn": 1
+    },
+    {
+      "type": "photo-night-neon-sign",
+      "x": 0,
+      "y": 0,
+      "turn": 1
+    },
+    {
+      "type": "night-seafood-don",
+      "x": 0,
+      "y": 55,
+      "turn": 1
+    },
+    {
+      "type": "mango-shaved-ice",
+      "x": 71,
+      "y": 4,
+      "turn": 1
+    },
+    {
+      "type": "morning-milk",
+      "x": 198,
+      "y": 0,
+      "turn": 0
+    }
+  ],
+  "hintOrder": [
+    0,
+    2,
+    3,
+    4,
+    1
+  ],
+  "dayMs": 1200000
+}

@@ -1,0 +1,128 @@
+{
+  "id": "night-3",
+  "name": "铁板海鲜摊",
+  "art": "night-market",
+  "stampSlot": 2,
+  "box": {
+    "width": 220,
+    "height": 230,
+    "fittings": [
+      {
+        "art": "liner-half-divider",
+        "x": 135,
+        "y": 0
+      }
+    ]
+  },
+  "tools": {
+    "polaroid-camera": 1
+  },
+  "items": {
+    "polaroid-camera": "晴湾拍立得",
+    "night-neon-sign": "霓虹招牌",
+    "clam-pack": "网兜鲜蛤蜊",
+    "fried-egg": "太阳煎蛋",
+    "raw-squid": "小鱿鱼",
+    "bbq-spice-pack": "椒盐竹签包",
+    "shell-windchime": "贝壳风铃",
+    "photo-night-neon-sign": "招牌照片",
+    "seafood-omelette": "海鲜滑蛋煎",
+    "grilled-squid-skewer": "炭烤鱿鱼串"
+  },
+  "bag": [
+    [
+      "polaroid-camera",
+      "polaroid-camera"
+    ],
+    [
+      "night-neon-sign",
+      "night-neon-sign"
+    ],
+    [
+      "clam-pack",
+      "clam-pack"
+    ],
+    [
+      "fried-egg",
+      "fried-egg"
+    ],
+    [
+      "raw-squid",
+      "raw-squid"
+    ],
+    [
+      "bbq-spice-pack",
+      "bbq-spice-pack"
+    ],
+    [
+      "shell-windchime",
+      "shell-windchime"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "photo-night-neon-sign",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "night-neon-sign",
+      "result": "photo-night-neon-sign",
+      "keepSource": true
+    },
+    {
+      "id": "clam-pack-with-fried-egg",
+      "kind": "cook",
+      "from": "clam-pack",
+      "to": "fried-egg",
+      "result": "seafood-omelette",
+      "order": "either"
+    },
+    {
+      "id": "raw-squid-with-bbq-spice-pack",
+      "kind": "cook",
+      "from": "raw-squid",
+      "to": "bbq-spice-pack",
+      "result": "grilled-squid-skewer",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "polaroid-camera",
+      "x": 57,
+      "y": 123,
+      "turn": 0
+    },
+    {
+      "type": "photo-night-neon-sign",
+      "x": 158,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "seafood-omelette",
+      "x": 21,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "grilled-squid-skewer",
+      "x": 59,
+      "y": 90,
+      "turn": 0
+    },
+    {
+      "type": "shell-windchime",
+      "x": 0,
+      "y": 56,
+      "turn": 0
+    }
+  ],
+  "hintOrder": [
+    0,
+    2,
+    1,
+    3,
+    4
+  ],
+  "dayMs": 1200000
+}

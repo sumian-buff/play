@@ -1,0 +1,126 @@
+{
+  "id": "ferry-3",
+  "name": "胖橘的小包袱",
+  "art": "ferry",
+  "stampSlot": 2,
+  "box": {
+    "width": 240,
+    "height": 220,
+    "fittings": [
+      {
+        "art": "liner-t-divider",
+        "x": 42,
+        "y": 94
+      }
+    ]
+  },
+  "tools": {
+    "polaroid-camera": 1
+  },
+  "items": {
+    "polaroid-camera": "晴湾拍立得",
+    "orange-cat": "渡口胖橘",
+    "fish": "晴湾小银鱼",
+    "nori": "脆海苔片",
+    "cat-can": "小鱼猫罐头",
+    "yarn-ball": "橘色毛线球",
+    "ferry-ticket-folder": "船票夹",
+    "photo-orange-cat": "胖橘照片",
+    "cat-fish-snack": "小鱼干便当"
+  },
+  "bag": [
+    [
+      "polaroid-camera",
+      "polaroid-camera"
+    ],
+    [
+      "orange-cat",
+      "orange-cat"
+    ],
+    [
+      "fish",
+      "fish"
+    ],
+    [
+      "nori",
+      "nori"
+    ],
+    [
+      "cat-can",
+      "cat-can"
+    ],
+    [
+      "yarn-ball",
+      "yarn-ball"
+    ],
+    [
+      "ferry-ticket-folder",
+      "ferry-ticket-folder"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "photo-orange-cat",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "orange-cat",
+      "result": "photo-orange-cat",
+      "keepSource": true
+    },
+    {
+      "id": "fish-with-nori",
+      "kind": "cook",
+      "from": "fish",
+      "to": "nori",
+      "result": "cat-fish-snack",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "polaroid-camera",
+      "x": 114,
+      "y": 0,
+      "turn": 2
+    },
+    {
+      "type": "photo-orange-cat",
+      "x": 127,
+      "y": 123,
+      "turn": 0
+    },
+    {
+      "type": "cat-fish-snack",
+      "x": 182,
+      "y": 133,
+      "turn": 0
+    },
+    {
+      "type": "cat-can",
+      "x": 37,
+      "y": 20,
+      "turn": 0
+    },
+    {
+      "type": "yarn-ball",
+      "x": 10,
+      "y": 130,
+      "turn": 0
+    },
+    {
+      "type": "ferry-ticket-folder",
+      "x": 0,
+      "y": 0,
+      "turn": 1
+    }
+  ],
+  "hintOrder": [
+    0,
+    4,
+    3,
+    5,
+    1,
+    2
+  ],
+  "dayMs": 1200000
+}

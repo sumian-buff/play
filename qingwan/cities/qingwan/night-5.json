@@ -1,0 +1,149 @@
+{
+  "id": "night-5",
+  "name": "灯火老码头",
+  "art": "night-market",
+  "stampSlot": 4,
+  "box": {
+    "width": 240,
+    "height": 220,
+    "fittings": [
+      {
+        "art": "liner-half-divider",
+        "x": 155,
+        "y": 0
+      }
+    ]
+  },
+  "tools": {
+    "polaroid-camera": 2
+  },
+  "items": {
+    "polaroid-camera": "晴湾拍立得",
+    "market-lanterns": "红灯笼串",
+    "night-neon-sign": "霓虹招牌",
+    "clam-pack": "网兜鲜蛤蜊",
+    "fried-egg": "太阳煎蛋",
+    "shaved-ice": "碎冰碗",
+    "mango-chunks": "蜜渍芒果",
+    "shell-windchime": "贝壳风铃",
+    "photo-market-lanterns": "灯笼照片",
+    "photo-night-neon-sign": "招牌照片",
+    "seafood-omelette": "海鲜滑蛋煎",
+    "mango-shaved-ice": "芒果绵绵冰"
+  },
+  "bag": [
+    [
+      "polaroid-camera",
+      "polaroid-camera"
+    ],
+    [
+      "market-lanterns",
+      "market-lanterns"
+    ],
+    [
+      "night-neon-sign",
+      "night-neon-sign"
+    ],
+    [
+      "clam-pack",
+      "clam-pack"
+    ],
+    [
+      "fried-egg",
+      "fried-egg"
+    ],
+    [
+      "shaved-ice",
+      "shaved-ice"
+    ],
+    [
+      "mango-chunks",
+      "mango-chunks"
+    ],
+    [
+      "shell-windchime",
+      "shell-windchime"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "photo-market-lanterns",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "market-lanterns",
+      "result": "photo-market-lanterns",
+      "keepSource": true
+    },
+    {
+      "id": "photo-night-neon-sign",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "night-neon-sign",
+      "result": "photo-night-neon-sign",
+      "keepSource": true
+    },
+    {
+      "id": "clam-pack-with-fried-egg",
+      "kind": "cook",
+      "from": "clam-pack",
+      "to": "fried-egg",
+      "result": "seafood-omelette",
+      "order": "either"
+    },
+    {
+      "id": "shaved-ice-with-mango-chunks",
+      "kind": "cook",
+      "from": "shaved-ice",
+      "to": "mango-chunks",
+      "result": "mango-shaved-ice",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "polaroid-camera",
+      "x": 114,
+      "y": 113,
+      "turn": 0
+    },
+    {
+      "type": "photo-market-lanterns",
+      "x": 3,
+      "y": 49,
+      "turn": 0
+    },
+    {
+      "type": "photo-night-neon-sign",
+      "x": 178,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "seafood-omelette",
+      "x": 0,
+      "y": 120,
+      "turn": 0
+    },
+    {
+      "type": "mango-shaved-ice",
+      "x": 71,
+      "y": 45,
+      "turn": 0
+    },
+    {
+      "type": "shell-windchime",
+      "x": 0,
+      "y": 0,
+      "turn": 3
+    }
+  ],
+  "hintOrder": [
+    0,
+    3,
+    4,
+    1,
+    2,
+    5
+  ],
+  "dayMs": 1200000
+}

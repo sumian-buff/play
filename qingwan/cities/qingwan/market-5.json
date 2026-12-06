@@ -1,0 +1,152 @@
+{
+  "id": "market-5",
+  "name": "早市招牌便当",
+  "art": "market",
+  "stampSlot": 4,
+  "box": {
+    "width": 240,
+    "height": 240,
+    "fittings": [
+      {
+        "art": "liner-handle-groove",
+        "x": 0,
+        "y": 205
+      }
+    ]
+  },
+  "items": {
+    "rice": "热米饭",
+    "fish": "晴湾小银鱼",
+    "shiso": "紫苏叶",
+    "toast": "厚切吐司",
+    "fried-egg": "太阳煎蛋",
+    "cap": "渔夫帽",
+    "morning-milk": "鲜奶瓶",
+    "fish-rice": "鱼肉饭",
+    "shiso-fish": "紫苏鱼",
+    "shiso-rice": "紫苏饭",
+    "shiso-fish-bento": "紫苏鱼便当",
+    "egg-sandwich": "厚蛋三明治"
+  },
+  "bag": [
+    [
+      "rice",
+      "rice"
+    ],
+    [
+      "fish",
+      "fish"
+    ],
+    [
+      "shiso",
+      "shiso"
+    ],
+    [
+      "toast",
+      "toast"
+    ],
+    [
+      "fried-egg",
+      "fried-egg"
+    ],
+    [
+      "cap",
+      "cap"
+    ],
+    [
+      "morning-milk",
+      "morning-milk"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "rice-with-fish",
+      "kind": "cook",
+      "from": "rice",
+      "to": "fish",
+      "result": "fish-rice",
+      "order": "either"
+    },
+    {
+      "id": "fish-with-shiso",
+      "kind": "cook",
+      "from": "fish",
+      "to": "shiso",
+      "result": "shiso-fish",
+      "order": "either"
+    },
+    {
+      "id": "rice-with-shiso",
+      "kind": "cook",
+      "from": "rice",
+      "to": "shiso",
+      "result": "shiso-rice",
+      "order": "either"
+    },
+    {
+      "id": "fish-rice-with-shiso",
+      "kind": "cook",
+      "from": "fish-rice",
+      "to": "shiso",
+      "result": "shiso-fish-bento",
+      "order": "either"
+    },
+    {
+      "id": "shiso-fish-with-rice",
+      "kind": "cook",
+      "from": "shiso-fish",
+      "to": "rice",
+      "result": "shiso-fish-bento",
+      "order": "either"
+    },
+    {
+      "id": "shiso-rice-with-fish",
+      "kind": "cook",
+      "from": "shiso-rice",
+      "to": "fish",
+      "result": "shiso-fish-bento",
+      "order": "either"
+    },
+    {
+      "id": "toast-with-egg",
+      "kind": "cook",
+      "from": "toast",
+      "to": "fried-egg",
+      "result": "egg-sandwich",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "shiso-fish-bento",
+      "x": 120,
+      "y": 0,
+      "turn": 1
+    },
+    {
+      "type": "egg-sandwich",
+      "x": 0,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "cap",
+      "x": 31,
+      "y": 96,
+      "turn": 0
+    },
+    {
+      "type": "morning-milk",
+      "x": 0,
+      "y": 61,
+      "turn": 0
+    }
+  ],
+  "hintOrder": [
+    0,
+    2,
+    1,
+    3
+  ],
+  "dayMs": 1200000
+}

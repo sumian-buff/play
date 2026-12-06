@@ -1,0 +1,149 @@
+{
+  "id": "ferry-4",
+  "name": "最后一道晚霞",
+  "art": "ferry",
+  "stampSlot": 3,
+  "box": {
+    "width": 240,
+    "height": 220,
+    "fittings": [
+      {
+        "art": "liner-t-divider",
+        "x": 42,
+        "y": 94
+      }
+    ]
+  },
+  "tools": {
+    "polaroid-camera": 2
+  },
+  "items": {
+    "polaroid-camera": "晴湾拍立得",
+    "boat": "木壳渡轮",
+    "ferry-buoy-post": "铁锚救生圈柱",
+    "morning-milk": "鲜奶瓶",
+    "ginger-sugar-pack": "老姜红糖",
+    "clam-pack": "网兜鲜蛤蜊",
+    "fried-egg": "太阳煎蛋",
+    "ferry-ticket-folder": "船票夹",
+    "photo-boat": "渡轮照片",
+    "photo-ferry-buoy-post": "救生圈柱照片",
+    "ginger-milk-tea": "姜汁热奶茶",
+    "seafood-omelette": "海鲜滑蛋煎"
+  },
+  "bag": [
+    [
+      "polaroid-camera",
+      "polaroid-camera"
+    ],
+    [
+      "boat",
+      "boat"
+    ],
+    [
+      "ferry-buoy-post",
+      "ferry-buoy-post"
+    ],
+    [
+      "morning-milk",
+      "morning-milk"
+    ],
+    [
+      "ginger-sugar-pack",
+      "ginger-sugar-pack"
+    ],
+    [
+      "clam-pack",
+      "clam-pack"
+    ],
+    [
+      "fried-egg",
+      "fried-egg"
+    ],
+    [
+      "ferry-ticket-folder",
+      "ferry-ticket-folder"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "photo-boat",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "boat",
+      "result": "photo-boat",
+      "keepSource": true
+    },
+    {
+      "id": "photo-ferry-buoy-post",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "ferry-buoy-post",
+      "result": "photo-ferry-buoy-post",
+      "keepSource": true
+    },
+    {
+      "id": "morning-milk-with-ginger-sugar-pack",
+      "kind": "cook",
+      "from": "morning-milk",
+      "to": "ginger-sugar-pack",
+      "result": "ginger-milk-tea",
+      "order": "either"
+    },
+    {
+      "id": "clam-pack-with-fried-egg",
+      "kind": "cook",
+      "from": "clam-pack",
+      "to": "fried-egg",
+      "result": "seafood-omelette",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "polaroid-camera",
+      "x": 114,
+      "y": 0,
+      "turn": 2
+    },
+    {
+      "type": "photo-boat",
+      "x": 182,
+      "y": 122,
+      "turn": 0
+    },
+    {
+      "type": "photo-ferry-buoy-post",
+      "x": 127,
+      "y": 123,
+      "turn": 0
+    },
+    {
+      "type": "ginger-milk-tea",
+      "x": 37,
+      "y": 122,
+      "turn": 0
+    },
+    {
+      "type": "seafood-omelette",
+      "x": 13,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "ferry-ticket-folder",
+      "x": 0,
+      "y": 78,
+      "turn": 1
+    }
+  ],
+  "hintOrder": [
+    0,
+    4,
+    5,
+    3,
+    2,
+    1
+  ],
+  "dayMs": 1200000
+}

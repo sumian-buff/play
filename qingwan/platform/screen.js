@@ -1,0 +1,290 @@
+import { startEntrance } from '../travel/entrance.js';
+                                                     
+import { firstCity, readCity } from '../data/city-index.js';
+import { loadPacking } from '../data/packing-level.js';
+                                                               
+const audioFiles = {"music":{"memories":"memories.mp3","trouble":"trouble.mp3","qingwan":"home.mp3","market":"market.mp3","lighthouse":"lighthouse.mp3","night-market":"night-market.mp3","ferry":"ferry.mp3","home":"home.mp3","writing":"writing.mp3"},"effects":{"drop":"drop.wav","latch":"latch.wav","finish":"finish.wav","cook":"cook.wav","rotate":"rotate.wav","zip":"zip.wav","buzz":"buzz.wav","message":"message.wav","shutter":"shutter.wav","heartbeat":"heartbeat.wav","crowd":"crowd.wav","applause":"applause.wav","wind":"wind.wav","pen":"pen.wav"}};
+import { prepareSave, restoreSave } from '../core/save.js';
+                                             
+import { openProfile } from '../core/profile.js';
+import { nextLevel } from '../core/game.js';
+import { dueStories, stories } from '../story/catalog.js';
+import { createPlayer } from '../story/player.js';
+                                                 
+import { createRoom } from '../view/home.js';
+                                                       
+                                                      
+import { drawStory } from '../view/story-draw.js';
+import { phoneRect, radioRect, skipRect, radio, replayPhone } from '../view/story-art.js';
+import { draw, caseRect } from '../view/suitcase.js';
+import { drawMusicCredits, drawMusicTag, musicTagRect } from '../view/music-credits.js';
+import { drawPacking } from '../view/packing-draw.js';
+import { createPlay } from '../view/packing-play.js';
+                                                                  
+import { contains, grip, lift, orientation, shape } from '../view/packing-layout.js';
+
+                           
+                                               
+                                                                      
+ 
+                                                                                                                      
+                                      
+                                                                                                          
+                                                                         
+                                                                                                         
+ 
+function transform(v          ) {
+  const r = v.safe ?? {left:0,top:0,right:v.width,bottom:v.height};
+  const scale = Math.min((r.right-r.left)/390,(r.bottom-r.top)/660);
+  const height = Math.min(880,(r.bottom-r.top)/scale);
+  return {scale,height,left:r.left+(r.right-r.left-390*scale)/2,top:r.top+(r.bottom-r.top-height*scale)/2};
+}
+                                                                                                               
+export function mount(canvas         , host      , announce                               ) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw Error('画布无法打开');
+  let state          = { phase:'station' }, play                     = null, hidden = false;
+  let creditsOpen=false;
+  let active                = null, lastGame              = null, lastScroll = -1, lastEffect = false;
+  let lastHint                = null;
+  let view = host.size(), area = transform(view);
+  const prefix='suitcase/'+firstCity+'/';
+  const slots                          =[null,null];
+  try { slots[0]=host.get(prefix+0); slots[1]=host.get(prefix+1); } catch { /* Volatile storage. */ }
+  const restored=restoreSave(slots), profile=openProfile(host,!!restored), {audio}=host;
+  audio.mute(profile.data.muted);
+  audio.music('home');
+  async function loadAudio(pack          ) {
+    try {
+      await host.download(pack);
+      const tracks=await host.json(pack+'/music.json')            ;
+      const names=pack==='audio'?[...tracks,...Object.values(audioFiles.effects)]:tracks;
+      const prepare=host.prepareAudio;
+      if (prepare) {
+        const results=await Promise.allSettled(names.map(name=>prepare(pack+'/'+name)));
+        audio.library(pack,names.filter((_,i)=>results[i].status==='fulfilled'));
+      } else audio.library(pack,names);
+    } catch { /* Optional sound stays silent when its package is unavailable. */ }
+  }
+  let player            =null, lastTime=host.now();
+  // Full-size illustrations can be large on a phone. Keep the current shot and its neighbour.
+  const images=new Map                                     ();
+  let lastShot                            =null;
+  function storyPicture(film       ) {
+    const shot=film.story.shots[film.index];
+    if (shot!==lastShot) {
+      lastShot=shot;
+      const files=[shot.background,film.story.shots[film.index+1]?.background];
+      for (const key of images.keys()) if (!files.includes(key)) images.delete(key);
+      for (const file of files) {
+        if (!file || images.has(file)) continue;
+        const entry                             ={}; images.set(file,entry);
+        void host.image('cities/'+firstCity+'/'+file).then(img => {entry.picture=img;},() => {});
+      }
+    }
+    return shot.background ? images.get(shot.background)?.picture : undefined;
+  }
+  function sceneMusic() {
+    if (!player && play) audio.music(profile.data.inRoom ?
+      (['collect','writing','ready'].includes(profile.data.stage)?'writing':'home') : play.level().art         );
+  }
+  const room=createRoom(profile,()=>play .app.game,audio.sound,()=>{
+    const p=play , next=nextLevel(p.content.rules,p.app.game);
+    profile.leaveRoom();
+    p.app.album=true; p.app.page=p.content.city.sections.findIndex(s=>s.levels.includes(next ?? p.app.game.level));
+    p.pause(hidden);sceneMusic(); announce?.(visibleState());
+  },id=>startStories(stories.filter(s=>s.id===id)),()=>startStories(stories.filter(s=>s.at==='promotion')));
+  function showRoom() {
+    const p=play , game=p.app.game;
+    profile.enterRoom(game.phase==='sealed'?game.run:profile.data.returnRun,!!game.cleared['ferry-5']);
+    room.reset();p.pause(true);sceneMusic();announce?.(visibleState());
+  }
+  const visibleState=()             => player ? {phase:'story',id:player.story.id,shot:player.index+1} : play && profile.data.inRoom ? {phase:'home'} : {...state,creditsOpen};
+  function paint() {
+    const {width,height,ratio} = view;
+    const w = Math.round(width*ratio), h = Math.round(height*ratio);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    ctx .save(); ctx .scale(ratio,ratio);
+    ctx .fillStyle=player?'#19292c':'#554839'; ctx .fillRect(0,0,width,height);
+    ctx .translate(area.left,area.top); ctx .scale(area.scale,area.scale);
+    ctx .beginPath(); ctx .rect(0,0,390,area.height); ctx .clip();
+    if (player) drawStory(ctx ,area.height,player,storyPicture(player));
+    else if (play && profile.data.inRoom) room.draw(ctx ,area.height,play.content.pictures);
+    else if (state.phase==='city' && play) {
+      drawPacking(ctx ,play); replayPhone(ctx );
+    } else {
+      draw(ctx ,area.height,state);
+      if (state.phase==='station') drawMusicTag(ctx ,area.height);
+    }
+    radio(ctx ,profile.data.muted);
+    if (creditsOpen) drawMusicCredits(ctx ,area.height);
+    ctx .restore();
+  }
+  function startStories(queue        , after          ) {
+    if (!play || !queue.length) return;
+    play.pause(true); active=null;
+    let cursor=0;
+    function begin() {
+      const script=queue[cursor];
+      player=createPlayer(script,{music:audio.music,sound(name,volume) {
+        audio.sound(name,volume);
+        if (name==='buzz' && !profile.data.muted) host.vibrate();
+      }},() => {
+        profile.watched(script.id); cursor++;
+        if (cursor<queue.length) { begin(); return; }
+        player=null; images.clear(); lastShot=null; after?.(); play .pause(hidden || profile.data.inRoom); sceneMusic(); announce?.(visibleState()); paint();
+      });
+      lastTime=host.now(); announce?.(visibleState()); paint();
+    }
+    begin();
+  }
+  function due() {
+    return play ? dueStories(profile.data.seen,play.content.city.levels,play.app.game.cleared,profile.data.legacy) : [];
+  }
+  function milestone() {
+    if (!play || player || profile.data.inRoom || !play.app.stamped ||
+        !play.content.city.sections.some(s=>s.levels.at(-1)===play .app.game.level) ||
+        profile.data.returnRun===play.app.game.run) return false;
+    const queue=due();
+    if (queue.length) startStories(queue,showRoom); else {showRoom();paint();}
+    return true;
+  }
+  let frameGeneration = 0;
+  function schedule() {
+    const generation = frameGeneration;
+    host.frame(() => { if (generation === frameGeneration) frame(); });
+  }
+  function frame() {
+    if (hidden) return;
+    const time=host.now(), delta=time-lastTime; lastTime=time; audio.tick(delta);
+    if (!play) { schedule(); return; }
+    if (player) {
+      const before=player.index; player.tick(delta);
+      if (player && player.index!==before) announce?.(visibleState());
+      paint(); schedule(); return;
+    }
+    if (profile.data.inRoom) {
+      if (room.tick(delta)) {sceneMusic();paint();}
+      schedule();return;
+    }
+    play.tick();
+    if (play.app.closed!==null && play.app.time-play.app.closed>=2600 && milestone()) { schedule(); return; }
+    const a = play.app;
+    const effect = Boolean(play.lesson() || a.gesture || a.cooked || a.landing || a.speed || a.note || a.ad || a.zipBack ||
+      (a.closed !== null && a.time-a.closed<1850) || (a.strapped !== null && a.time-a.strapped<350));
+    if (effect || lastEffect || a.game!==lastGame || a.scroll!==lastScroll || a.hint!==lastHint) paint();
+    lastGame = a.game; lastScroll = a.scroll; lastEffect = effect; lastHint = a.hint;
+    schedule();
+  }
+  const enter = startEntrance(async id => {
+    await host.download(id);
+    const city = readCity(await host.json('cities/'+id+'/city.json'),id);
+    await Promise.all(['home',...city.sections.filter(s=>s.art!=='market').map(s=>s.art)].map(name=>host.download(name)));
+    const content=await loadPacking(city,host);
+    play = createPlay(content,{...host, profile, home:showRoom, sound:audio.sound, save(game) {
+      const update = prepareSave(slots,game);
+      if (update) {
+        slots[update.index] = update.value;
+        try { host.set(prefix+update.index,update.value); } catch { /* Keep the live session playable. */ }
+      }
+    }},host.now,restored);
+    play.app.height = area.height;
+    if (hidden) play.pause(true);
+    return city;
+  }, next => {
+    state=next;
+    if (next.phase==='city') {
+      void loadAudio('music');
+      const queue=due();
+      if (queue.length) startStories(queue,queue.some(s=>typeof s.at==='number')?showRoom:undefined);
+      else if (profile.data.inRoom || play .app.game.phase==='home') showRoom();
+      else if (!milestone()) sceneMusic();
+      lastTime=host.now();
+    }
+    paint(); announce?.(visibleState());
+  });
+  // Keep one owner from press to release, even when a timed shot ends under a held finger.
+  let owner=''; let pressed            =null, shot=-1;
+  function target(x       ,y       ) {
+    const pos={x,y};
+    if (creditsOpen) return 'close-credits';
+    if (state.phase==='station' && contains(musicTagRect(area.height),pos)) return 'open-credits';
+    if (contains(radioRect,pos)) return 'radio';
+    if (player) return contains(skipRect,pos)?'skip':'film';
+    if (state.phase!=='city') return contains(caseRect(area.height),pos)?'case':'outside';
+    if (profile.data.inRoom) return 'room';
+    if (contains(phoneRect,pos)) return 'replay';
+    return 'packing';
+  }
+  function touch(kind      ,id       ,x       ,y       ) {
+    const px=(x-area.left)/area.scale, py=(y-area.top)/area.scale;
+    if (kind==='down') {
+      if (active!==null || hidden) return;
+      active=id; owner=target(px,py); pressed=player; shot=player?.index ?? -1;
+      if (owner==='packing' && milestone()) return;
+    }
+    if (id!==active) return;
+    if (kind==='up') audio.unlock();
+    if (kind==='up' || kind==='cancel') active=null;
+    if (owner==='room' && !player) { room.input(kind,{x:px,y:py},area.height); sceneMusic();paint();return; }
+    if (owner==='packing' && !player) {
+      play?.input(kind,px,py);
+      if (play?.app.game.phase==='home' && !profile.data.inRoom) showRoom();
+      sceneMusic();paint();return;
+    }
+    if (kind!=='up' || target(px,py)!==owner) return;
+    switch (owner) {
+      case 'open-credits': creditsOpen=true; break;
+      case 'close-credits': creditsOpen=false; break;
+      case 'radio': profile.toggleMute(); audio.mute(profile.data.muted); break;
+      case 'case': void enter(); break;
+      case 'replay': startStories([stories[0]]); break;
+      case 'skip': if (player===pressed) player?.skip(); break;
+      case 'film': if (player===pressed && player?.index===shot) player.next(); break;
+    }
+    paint(); announce?.(visibleState());
+  }
+  function activate() {
+    if (hidden) return;
+    audio.unlock();
+    if (creditsOpen) { creditsOpen=false; paint(); announce?.(visibleState()); }
+    else if (player) { player.next(); paint(); announce?.(visibleState()); } else void enter();
+  }
+  function resize() {
+    active = null; room.input('cancel',{x:0,y:0},area.height); play?.input('cancel',0,0);
+    view = host.size(); area = transform(view);
+    if (play) play.app.height = area.height;
+    paint();
+  }
+  function visibility(hide         ) {
+    if (hidden === hide) return;
+    frameGeneration++;
+    hidden = hide; active = null; lastTime=host.now(); audio.visibility(hide); room.input('cancel',{x:0,y:0},area.height); play?.pause(hide || !!player || profile.data.inRoom);
+    if (!hide) { paint(); schedule(); }
+  }
+  // The replay observes the normal game. All points are in the shared 390-unit layout.
+  function snapshot() {
+    const base={...visibleState(),area,muted:profile.data.muted,radio:radioRect,case:caseRect(area.height),musicTag:musicTagRect(area.height)};
+    if (player) return {...base,story:player.story.id,shot:player.index+1,elapsed:player.elapsed,
+      phone:player.story.shots[player.index].phone?.page,skip:skipRect};
+    if (!play) return base;
+    const {app, content} = play, u = play.ui();
+    const level = play.level();
+    if (profile.data.inRoom) return {...base,level:level.id,room:room.layout(area.height),stage:profile.data.stage,
+      photos:app.game.photos ?? [],selected:profile.data.selected,extras:profile.data.extras,job:profile.data.job,claimedUnique:app.game.claimedUnique};
+    const goals = level.finish.map(goal => {
+      const a = grip(shape(content.masks[goal.type],goal.turn));
+      return {...goal, touch:{x:u.board.x+(goal.x+a.x)*u.board.cell,y:u.board.y+(goal.y+a.y)*u.board.cell+lift}};
+    });
+    return { ...base, tutorial:play.lesson(), album:app.album,page:app.page, replay:phoneRect, ui:u, goals, level:level.id, scrolling:app.speed!==0, cleared:app.game.cleared,
+      ending:play.ending(), claimedUnique:app.game.claimedUnique, pieces:app.game.pieces.map(p => ({
+      id:p.id,type:p.type,place:p.place,pose:p.pose,paper:p.paper,turn:orientation(p)
+    })), gesture:app.gesture?.mode, held:app.gesture?.id, preview:app.preview, received:app.received,
+      cooked:app.cooked && {id:app.cooked.id,age:app.time-app.cooked.at}, strapped:app.strapped!==null,
+      strapAge:app.strapped===null ? null : app.time-app.strapped, closeAge:app.closed===null ? null : app.time-app.closed,
+      stamped:app.stamped, zip:play.zipProgress(), stars:app.game.lastCompletedBox?.stars, gamePhase:app.game.phase };
+  }
+  void loadAudio('audio');
+  schedule();
+  return { activate,touch,resize,visibility,snapshot };
+}

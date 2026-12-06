@@ -1,0 +1,100 @@
+{
+  "id": "night-1",
+  "name": "灯笼亮起来",
+  "art": "night-market",
+  "stampSlot": 0,
+  "box": {
+    "width": 240,
+    "height": 230,
+    "fittings": [
+      {
+        "art": "liner-half-divider",
+        "x": 155,
+        "y": 0
+      }
+    ]
+  },
+  "tools": {
+    "polaroid-camera": 1
+  },
+  "items": {
+    "polaroid-camera": "晴湾拍立得",
+    "market-lanterns": "红灯笼串",
+    "folding-fan": "竹骨折扇",
+    "morning-milk": "鲜奶瓶",
+    "sea-salt-jar": "海盐罐",
+    "photo-market-lanterns": "灯笼照片"
+  },
+  "bag": [
+    [
+      "polaroid-camera",
+      "polaroid-camera"
+    ],
+    [
+      "market-lanterns",
+      "market-lanterns"
+    ],
+    [
+      "folding-fan",
+      "folding-fan"
+    ],
+    [
+      "morning-milk",
+      "morning-milk"
+    ],
+    [
+      "sea-salt-jar",
+      "sea-salt-jar"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "photo-market-lanterns",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "market-lanterns",
+      "result": "photo-market-lanterns",
+      "keepSource": true
+    }
+  ],
+  "finish": [
+    {
+      "type": "polaroid-camera",
+      "x": 113,
+      "y": 101,
+      "turn": 0
+    },
+    {
+      "type": "photo-market-lanterns",
+      "x": 178,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "folding-fan",
+      "x": 0,
+      "y": 40,
+      "turn": 0
+    },
+    {
+      "type": "morning-milk",
+      "x": 0,
+      "y": 108,
+      "turn": 0
+    },
+    {
+      "type": "sea-salt-jar",
+      "x": 41,
+      "y": 129,
+      "turn": 0
+    }
+  ],
+  "hintOrder": [
+    0,
+    2,
+    4,
+    3,
+    1
+  ],
+  "dayMs": 1200000
+}

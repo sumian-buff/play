@@ -1,0 +1,135 @@
+{
+  "id": "lighthouse-5",
+  "name": "步道双景记",
+  "art": "lighthouse",
+  "stampSlot": 4,
+  "box": {
+    "width": 240,
+    "height": 220,
+    "fittings": [
+      {
+        "art": "liner-corner-pad",
+        "x": 156,
+        "y": 136
+      }
+    ]
+  },
+  "tools": {
+    "polaroid-camera": 2
+  },
+  "items": {
+    "polaroid-camera": "晴湾拍立得",
+    "coastal-bench": "海边木长椅",
+    "seagull-post": "礁石海鸥木桩",
+    "fresh-lime": "鲜切青柠",
+    "soda-bottle": "玻璃汽水瓶",
+    "tangerine-basket": "阿婆的橘子篮",
+    "map": "海港折图",
+    "photo-coastal-bench": "长椅照片",
+    "photo-seagull-post": "海鸥木桩照片",
+    "lime-sea-soda": "青柠海盐汽水"
+  },
+  "bag": [
+    [
+      "polaroid-camera",
+      "polaroid-camera"
+    ],
+    [
+      "coastal-bench",
+      "coastal-bench"
+    ],
+    [
+      "seagull-post",
+      "seagull-post"
+    ],
+    [
+      "fresh-lime",
+      "fresh-lime"
+    ],
+    [
+      "soda-bottle",
+      "soda-bottle"
+    ],
+    [
+      "tangerine-basket",
+      "tangerine-basket"
+    ],
+    [
+      "map",
+      "map"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "photo-coastal-bench",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "coastal-bench",
+      "result": "photo-coastal-bench",
+      "keepSource": true
+    },
+    {
+      "id": "photo-seagull-post",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "seagull-post",
+      "result": "photo-seagull-post",
+      "keepSource": true
+    },
+    {
+      "id": "fresh-lime-with-soda-bottle",
+      "kind": "cook",
+      "from": "fresh-lime",
+      "to": "soda-bottle",
+      "result": "lime-sea-soda",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "polaroid-camera",
+      "x": 0,
+      "y": 0,
+      "turn": 2
+    },
+    {
+      "type": "photo-coastal-bench",
+      "x": 49,
+      "y": 160,
+      "turn": 1
+    },
+    {
+      "type": "photo-seagull-post",
+      "x": 49,
+      "y": 105,
+      "turn": 1
+    },
+    {
+      "type": "lime-sea-soda",
+      "x": 120,
+      "y": 132,
+      "turn": 0
+    },
+    {
+      "type": "tangerine-basket",
+      "x": 114,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "map",
+      "x": 0,
+      "y": 101,
+      "turn": 1
+    }
+  ],
+  "hintOrder": [
+    4,
+    0,
+    5,
+    1,
+    2,
+    3
+  ],
+  "dayMs": 1200000
+}

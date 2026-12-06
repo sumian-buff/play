@@ -1,0 +1,398 @@
+const copy = {"lessons":{"cook":"按住米饭，拖到海苔上做饭团","pack":"把饭团拖进箱子","rotate":"点一下物件，转 90 度","hold":"按住袋中物件，看真实大小","photo":"按住相机，拖到灯塔上"},"shoot":"用相机拍下","empty":"相纸用完了","packCamera":"相机要装进箱子","home":"回小屋","carryHome":"提箱回小屋"};
+import { act, nextLevel, startGame } from '../core/game.js';
+import { fits, snap } from '../core/geometry.js';
+                                                 
+                                                            
+import { recipeFor, spaceFor } from '../core/packing.js';
+                                                                       
+import { clamp, contains, grip, hit, lift, orientation, packingLayout, shape, stampCenter } from './packing-layout.js';
+                                                
+import { atAnswer, nextHint } from './packing-hints.js';
+
+                                                      
+                                                
+                                                       
+import { currentLesson } from './tutorial.js';
+                           
+                        
+               
+                                            
+                  
+                         
+                             
+ 
+                                                                  
+                                 
+                                                                               
+                                                                                                                 
+ 
+                   
+                                                                                       
+                                
+ 
+export function createPlay(content                , feedback          , now              , restored              ) {
+  const {rules, city, levels} = content;
+  let initial = restored && restored.city===city.id && city.levels.includes(restored.level)
+    ? restored : startGame(rules,city.levels[0]);
+  const sectionFor=(id       ) => city.sections.find(s => s.levels.includes(id)) ?? city.sections[0];
+  const unfinished = nextLevel(rules,initial);
+  if (unfinished && initial.phase !== 'renew-or-home') {
+    if (initial.phase==='sealed' && sectionFor(initial.level).levels.at(-1)!==initial.level) initial = act(rules,initial,['advance']);
+    else if (initial.phase==='home') initial = act(rules,initial,['revisit']);
+  }
+  if (initial!==restored) feedback.save(initial);
+  const app = {
+    game: initial, height: 740, scroll: 0, speed: 0, gesture: null                  , preview: null                  ,
+    parcels: false, postedOnce: initial.pieces.some(p => p.place === 'post'), failures: 0, idle: 0, offered: false,
+    hint: null                                                                  , album:false, page:city.sections.indexOf(sectionFor(initial.level)),
+    ad: false, landing: null                                     ,
+    cooked: null                                                     , note: null                                          ,
+    shake: null                                   ,
+    strapped: initial.pieces.some(p => p.place === 'bag') ? null : -10000                 ,
+    closed: initial.phase === 'sealed' ? -10000 : null                 ,
+    stamped: initial.phase === 'sealed', zipFrom: 0, zipBack: null                                       ,
+    paused: false, time: 0, received: 0
+  };
+  let last = now(), pending = 0, rewardToken = 0;
+  const ui = () => packingLayout(content, app.game, app.height, app.scroll);
+  const lesson = () => currentLesson(app.game,feedback.profile?.data.learned ?? []);
+  const level = () => levels[app.game.level];
+  const onward = () => nextLevel(rules,app.game) ?? city.levels[(city.levels.indexOf(app.game.level)+1)%city.levels.length];
+  const ending = () => app.stamped && app.game.level===sectionFor(app.game.level).levels.at(-1) && app.time-app.closed >=1600;
+  const piece = (id         ) => app.game.pieces.find(p => p.id === id);
+  const remaining = () => app.game.pieces.filter(p => p.place === 'bag').length;
+  function note(text        , span = 1000) { app.note = { text, until: app.time + span }; }
+  function checkpoint(persist = true) {
+    if (!pending) return false;
+    app.game = act(rules, app.game, ['elapse', pending]);
+    pending = 0;
+    if (persist) feedback.save(app.game);
+    return true;
+  }
+  function refreshHint() {
+    const plan = nextHint(content,app.game);
+    app.hint = plan ? {...plan.goal,mix:plan.mix} : null;
+  }
+  function progress() {
+    app.failures = 0; app.idle = 0;
+    if (app.hint) refreshHint();
+  }
+  function commit(game      ) {
+    const before = remaining();
+    const hinted = app.hint;
+    app.game = game;
+    if (hinted && game.pieces.some(p => atAnswer(p,hinted))) {
+      app.hint = null; progress();
+    }
+    feedback.save(game);
+    if (remaining() === 0 && before > 0) {
+      app.strapped = app.time;
+      app.note = null;
+      feedback.sound('latch'); feedback.vibrate(); progress();
+    } else if (remaining() > 0) app.strapped = null;
+    app.scroll = ui().bagScroll;
+  }
+  function action(op        ) {
+    const timed = checkpoint(false);
+    const game = act(rules, app.game, op);
+    if (game === app.game) {
+      if (timed) feedback.save(game);
+      return false;
+    }
+    commit(game);
+    return true;
+  }
+  function zipProgress() {
+    if (app.closed !== null) return app.zipFrom + (1-app.zipFrom) * clamp((app.time-app.closed)/180,0,1);
+    if (app.gesture?.mode === 'zip') return app.gesture.travel;
+    return app.zipBack ? app.zipBack.from * (1-clamp((app.time-app.zipBack.at)/170,0,1))**3 : 0;
+  }
+  function preview(g         , p       )          {
+    const u = ui(), b = u.board;
+    if (contains(u.post, g)) return { kind: 'post' };
+    if (p.made && contains(u.tool, g)) return { kind: 'split' };
+    const bag = contains(u.bag, g);
+    const targetYs=bag ? [g.y,g.y-lift] : Object.hasOwn(level().tools ?? {},p.type) ? [g.y-lift,g.y] : [g.y-lift];
+    for (const y of targetYs) {
+      const target = hit(content, app.game, u, { x: g.x, y }, p.id);
+      if (target && p.paper===0 && level().recipes.some(r => r.kind==='photo' && r.from===p.type && r.to===target.type))
+        return {kind:'empty',target:target.id};
+      if (target && recipeFor(rules, app.game, p, target)) return { kind: 'merge', target: target.id };
+    }
+    if (bag) return { kind: 'bag' };
+    const f = u.frame;
+    if (!contains({ x:f.x-8, y:f.y-8, w:f.w+16, h:f.h+16 }, {x:g.x, y:g.y-lift})) return { kind: 'outside' };
+    const turn = orientation(p), s = shape(content.masks[p.type], turn), a = grip(s);
+    const x = (g.x-b.x)/b.cell-a.x, y = (g.y-lift-b.y)/b.cell-a.y;
+    const map = spaceFor(rules, app.game, p);
+    const clue = app.hint, rounded = {x:Math.round(x), y:Math.round(y)};
+    const toClue = clue && clue.type === p.type && clue.turn === turn && Math.hypot(x-rounded.x,y-rounded.y)>.00001 &&
+      Math.hypot(x-clue.x,y-clue.y)<=2 && fits(map,s,clue.x,clue.y);
+    // Touch coordinates are fractional after viewport scaling. Keep a legal finish
+    // cell under the finger before edge snapping pulls it to a neighbouring cell.
+    const onFinish = level().finish.some(a => a.type===p.type && a.turn===turn &&
+      a.x===rounded.x && a.y===rounded.y) && fits(map,s,rounded.x,rounded.y);
+    const dest = toClue ? { x:clue.x, y:clue.y } : onFinish ? rounded : snap(map,s,x,y);
+    return dest ? { kind: 'valid', dest } : { kind:'invalid', dest:rounded };
+  }
+  function cancel() {
+    const g = app.gesture;
+    if (g?.mode === 'zip' && g.travel > 0) app.zipBack = { from:g.travel, at:app.time };
+    app.gesture = null; app.preview = null; app.speed = 0;
+  }
+  function offerHint() {
+    if (app.gesture || app.ad || app.hint || app.game.phase !== 'packing' || (!remaining())) return;
+    if (app.failures < 8 && app.idle < 90000) return;
+    app.failures = 0; app.idle = 0;
+    refreshHint();
+    if (app.hint) app.offered = true;
+  }
+  function tick() {
+    const time = now(), elapsed = Math.max(0, time-last);
+    last = time;
+    if (app.paused || app.ad) return;
+    const previous = app.time;
+    app.time += elapsed;
+    // Count only the part of this frame following a foreground animation.
+    const animationEnd = Math.max(app.cooked ? app.cooked.at+650 : 0, app.landing ? app.landing.at+240 : 0,
+      app.strapped !== null ? app.strapped+240 : 0);
+    if (app.game.phase === 'packing') {
+      const playable = Math.max(0,app.time-Math.max(previous,animationEnd));
+      pending += playable; app.idle += playable;
+      if (pending >= app.game.remainingMs || pending >= 10000) checkpoint();
+    }
+    if (app.game.phase === 'renew-or-home') cancel();
+    if (app.note && app.time >= app.note.until) app.note = null;
+    if (app.cooked && app.time-app.cooked.at >= 650) app.cooked = null;
+    if (app.shake && app.time-app.shake.at >= 240) app.shake = null;
+    if (app.landing && app.time-app.landing.at >= 240) { app.landing = null; feedback.sound('drop'); }
+    if (app.closed !== null && !app.stamped && app.time-app.closed >= 860) {
+      app.stamped = true; feedback.sound('finish'); feedback.vibrate();
+    }
+    if (app.zipBack && app.time-app.zipBack.at >= 170) app.zipBack = null;
+    const dt = Math.min(40,elapsed);
+    if (app.speed && dt) {
+      const end = ui().maxScroll, decay = Math.exp(-dt/100);
+      app.scroll = clamp(app.scroll+app.speed*100*(1-decay),0,end);
+      app.speed *= decay;
+      if (app.scroll === 0 || app.scroll === end || Math.abs(app.speed)<.02) app.speed = 0;
+    }
+    const g = app.gesture, p = piece(g?.id);
+    if (g && p) {
+      if (g.mode === 'press' && p.place === 'bag' && app.time-g.at >= 200) {
+        if (lesson()==='hold') feedback.profile?.learn('hold');
+        g.mode = 'drag'; app.preview = preview(g,p);
+      }
+      if (g.mode === 'drag' && dt) {
+        const u = ui();
+        if (u.maxScroll && contains(u.bag,g)) {
+          const edge = g.x<u.inner.x+16 ? -1 : g.x>u.inner.x+u.inner.w-16 ? 1 : 0;
+          const scroll = clamp(app.scroll+edge*dt*.38,0,u.maxScroll);
+          if (scroll !== app.scroll) { app.scroll = scroll; app.preview = preview(g,p); }
+        }
+      }
+    }
+    offerHint();
+  }
+  async function assist() {
+    checkpoint();
+    const token = ++rewardToken;
+    app.ad = true;
+    let completed = false;
+    try { completed = await feedback.reward(); } catch { /* A failed reward leaves the box untouched. */ }
+    if (token !== rewardToken) return;
+    last = now(); app.ad = false;
+    if (!completed || app.game.phase !== 'packing') return;
+    const answer = nextHint(content,app.game);
+    if (!answer) { note('先挪出一点空位'); return; }
+    const shoot=answer.mix && level().recipes.find(r => r.kind==='photo' && r.result===answer.mix .result);
+    if (shoot) {
+      const from=app.game.pieces.find(p => p.type===shoot.from && p.paper>0 && p.place!=='post');
+      const to=app.game.pieces.find(p => p.type===shoot.to && p.place!=='post');
+      if (from && to && action(['merge',from.id,to.id])) merged(to.id,true);
+      return;
+    }
+    const p = answer.placed.pieces.find(p => p.pose?.x === answer.goal.x && p.pose.y === answer.goal.y && p.type === answer.goal.type) ;
+    commit(answer.placed); progress();
+    app.landing = { id:p.id, at:app.time };
+  }
+  function begin(mode      , pos       , id         )          {
+    return { mode, ...pos, sx:pos.x, sy:pos.y, at:app.time, initial:app.scroll, id,
+      speed:0, movedAt:app.time, moved:false, pull:false, travel:0, notch:0, pulsedAt:-Infinity };
+  }
+  function select(id        ) {
+    checkpoint();
+    const game = act(rules,app.game,['selectLevel',id]);
+    if (game===app.game) return;
+    app.game = game; feedback.save(game);
+    app.failures = app.idle = 0;
+    app.closed = app.strapped = null; app.stamped = app.offered = app.postedOnce = false;
+    app.note = app.cooked = app.landing = app.zipBack = app.hint = app.shake = null;
+    app.scroll = app.speed = pending = 0; app.parcels = app.album = false;
+    app.page=city.sections.indexOf(sectionFor(id));
+  }
+  function down(pos       ) {
+    const u = ui();
+    app.speed = 0;
+    if (app.game.phase === 'renew-or-home') {
+      if (contains(u.zip,pos)) action(['renew','stay-'+app.game.revision]);
+      if (contains(u.tool,pos)) action(['home']);
+      return;
+    }
+    if (app.game.phase==='sealed' && !app.stamped) return;
+    if (app.album || app.stamped) {
+      const direction=contains(u.prevPage,pos)?-1:contains(u.nextPage,pos)?1:0;
+      if (direction) { app.page=clamp(app.page+direction,0,city.sections.length-1); return; }
+      if (contains(u.tool,pos)) { feedback.home?.(); return; }
+    }
+    const small = contains(u.card,pos);
+    const card              = small ? u.card : (app.stamped || app.album) && contains(u.album,pos) ? u.album : null;
+    if (card) {
+      const section=small?sectionFor(app.game.level):city.sections[app.page];
+      const slot = section.levels.map(id => levels[id]).find(l => {
+        const c = stampCenter(card,l.stampSlot,section);
+        return Math.abs(pos.x-c.x)<card.w*.082 && Math.abs(pos.y-c.y)<card.h*.26;
+      });
+      if (slot && (app.game.cleared[slot.id] || slot.id===nextLevel(rules,app.game))) {
+        app.album = false;
+        select(slot.id);
+      } else if (small) {app.album = !app.album; app.page=city.sections.indexOf(section);}
+      app.parcels = false;
+      return;
+    }
+    if (app.game.phase === 'home' || app.stamped) {
+      if (contains(u.zip,pos)) {
+        if (app.stamped && sectionFor(app.game.level).levels.at(-1)===app.game.level && !app.album) feedback.home?.();
+        else select(onward());
+      }
+      return;
+    }
+    if (app.album) { app.album=false; return; }
+    if (app.game.phase !== 'packing' || app.landing) return;
+    if (contains(u.post,pos)) {
+      app.parcels = u.parcels.length > 0 && !app.parcels;
+      if (!u.parcels.length) note('拖到邮票上寄回家');
+      return;
+    }
+    if (app.parcels) {
+      const tile = u.parcels.find(t => contains(t,pos));
+      if (tile) { action(['recall',tile.id]); progress(); }
+      app.parcels = false; return;
+    }
+    if (app.offered && remaining() && contains(u.tool,pos)) { app.gesture = begin('ad',pos); return; }
+    if (contains(u.zip,pos)) {
+      if (remaining()) { note('纸袋里还有东西'); return; }
+      app.zipBack = null; app.gesture = begin('zip',pos);
+      app.gesture.pull = Math.abs(pos.x-u.track.start)<=24; return;
+    }
+    const p = hit(content,app.game,u,pos);
+    if (p) app.gesture = begin('press',pos,p.id);
+    else if (contains(u.bag,pos)) app.gesture = begin('scroll',pos);
+  }
+  function move(g         , pos       ) {
+    const dx = pos.x-g.sx, dy = pos.y-g.sy, p = piece(g.id);
+    if (g.mode === 'zip') {
+      g.moved ||= Math.hypot(dx,dy)>=8;
+      if (g.pull && g.moved) {
+        const t = ui().track;
+        g.travel = clamp(dx/(t.end-t.start),0,1);
+        const notch = Math.floor(g.travel*t.teeth/4);
+        if (notch > g.notch) {
+          g.notch = notch;
+          if (app.time-g.pulsedAt>=55) { feedback.sound('zip',.35); feedback.vibrate(); g.pulsedAt = app.time; }
+        }
+      }
+    }
+    if (g.mode === 'press' && p) {
+      if (p.place === 'box' && Math.hypot(dx,dy)>=6) g.mode = 'drag';
+      if (p.place === 'bag') {
+        if (Math.abs(dx)>=8 && Math.abs(dx)>Math.abs(dy)*1.35) g.mode = 'scroll';
+        else if (dy<=-8 && -dy>Math.abs(dx)/1.35) g.mode = 'drag';
+        else if (dy>=8 && dy>Math.abs(dx)/1.35) g.mode = 'ignore';
+      }
+    }
+    if (g.mode === 'scroll' && pos.x !== g.x) {
+      const next = clamp(g.initial+g.sx-pos.x,0,ui().maxScroll);
+      g.speed = clamp((next-app.scroll)/Math.max(8,app.time-g.movedAt),-.85,.85);
+      g.movedAt = app.time; app.scroll = next;
+    }
+    Object.assign(g,pos);
+    if (g.mode === 'drag' && p) app.preview = preview(g,p);
+  }
+  function merged(id       , photo        ) {
+    feedback.sound(photo?'shutter':'cook');
+    if (photo && app.game.level==='lighthouse-1') feedback.profile?.learn('photo');
+    if (app.game.level==='market-1' && piece(id)?.type==='onigiri-nori') feedback.profile?.learn('cook');
+    app.cooked={id,at:app.time,photo}; progress(); note(level().items[piece(id) .type]);
+  }
+  function release(g         , pos       ) {
+    const p = piece(g.id), v = app.preview;
+    if (g.mode === 'scroll' && app.time-g.movedAt<=90) app.speed = g.speed;
+    if (g.mode === 'zip') {
+      if ((g.moved ? g.travel>=.70 : contains(ui().zip,pos)) && action(['seal'])) {
+        feedback.sound('zip');
+        app.zipFrom = g.travel; app.closed = app.time; app.note = null;
+      } else if (g.travel>0) app.zipBack = { from:g.travel, at:app.time };
+    }
+    if (g.mode === 'ad' && contains(ui().tool,pos)) void assist();
+    if (!p) return;
+    if (g.mode === 'press') {
+      if (action(['turn',p.id])) {
+        feedback.sound('rotate');
+        if (lesson()==='rotate') feedback.profile?.learn('rotate');
+      } else {
+        app.failures++; app.shake = {id:p.id,at:app.time}; note('转不过去，碰到边了',650);
+      }
+    }
+    if (g.mode !== 'drag' || !v) return;
+    switch (v.kind) {
+      case 'merge':
+        if (v.target && action(['merge',p.id,v.target])) {
+          const product=piece(v.target) ;
+          const recipe=level().recipes.find(r => r.id===product.made?.recipe);
+          merged(v.target,recipe?.kind==='photo');
+        }
+        break;
+      case 'valid':
+        if (v.dest && action(['pack',p.id,v.dest.x,v.dest.y,orientation(p)])) {
+          if (app.game.level==='market-1' && p.type==='onigiri-nori' && p.place==='bag') feedback.profile?.learn('pack');
+          feedback.sound('drop'); if (p.place === 'bag') progress();
+        }
+        break;
+      case 'bag': if (p.place === 'box' && action(['unpack',p.id])) { app.failures++; app.hint = null; } break;
+      case 'post':
+        if (Object.hasOwn(level().tools ?? {},p.type)) { note(copy.packCamera); break; }
+        if (action(['post',p.id])) {
+          note(app.postedOnce ? '已寄出 · 点邮票取回' : '寄一件少一星，合盖前可取回',1600);
+          app.postedOnce = true; progress();
+        }
+        break;
+      case 'split': if (action(['split',p.id])) { note('已拆回原料'); progress(); } break;
+      case 'empty': app.shake={id:p.id,at:app.time}; note(copy.empty,700); break;
+      case 'invalid': app.failures++; note('这里放不下',600); break;
+    }
+  }
+  function input(kind       , x        , y        ) {
+    tick();
+    app.received++;
+    if (kind === 'cancel') { cancel(); return; }
+    if (app.ad && kind === 'down' && contains(ui().tool,{x,y})) {
+      rewardToken++; app.ad = false; last = now(); note('已取消帮摆'); return;
+    }
+    if (app.paused || app.ad) return;
+    const pos = {x,y};
+    if (kind === 'down') { down(pos); return; }
+    const g = app.gesture;
+    if (!g) return;
+    move(g,pos);
+    if (kind === 'up') {
+      release(g,pos); app.gesture = null; app.preview = null; offerHint();
+    }
+  }
+  function pause(hidden         ) {
+    tick(); cancel(); checkpoint(); app.paused = hidden; last = now();
+    if (hidden && app.ad) { rewardToken++; app.ad = false; }
+  }
+  return { app, content, select, lesson, level, onward, ending, ui, tick, input, pause, zipProgress };
+}
+                                                        

@@ -1,0 +1,140 @@
+{
+  "id": "ferry-2",
+  "name": "甲板暖姜茶",
+  "art": "ferry",
+  "stampSlot": 1,
+  "box": {
+    "width": 240,
+    "height": 250,
+    "fittings": [
+      {
+        "art": "liner-t-divider",
+        "x": 42,
+        "y": 124
+      }
+    ]
+  },
+  "tools": {
+    "polaroid-camera": 1
+  },
+  "items": {
+    "polaroid-camera": "晴湾拍立得",
+    "ferry-buoy-post": "铁锚救生圈柱",
+    "morning-milk": "鲜奶瓶",
+    "ginger-sugar-pack": "老姜红糖",
+    "toast": "厚切吐司",
+    "fried-egg": "太阳煎蛋",
+    "ferry-ticket-folder": "船票夹",
+    "knit-scarf": "海风围巾",
+    "photo-ferry-buoy-post": "救生圈柱照片",
+    "ginger-milk-tea": "姜汁热奶茶",
+    "egg-sandwich": "厚蛋三明治"
+  },
+  "bag": [
+    [
+      "polaroid-camera",
+      "polaroid-camera"
+    ],
+    [
+      "ferry-buoy-post",
+      "ferry-buoy-post"
+    ],
+    [
+      "morning-milk",
+      "morning-milk"
+    ],
+    [
+      "ginger-sugar-pack",
+      "ginger-sugar-pack"
+    ],
+    [
+      "toast",
+      "toast"
+    ],
+    [
+      "fried-egg",
+      "fried-egg"
+    ],
+    [
+      "ferry-ticket-folder",
+      "ferry-ticket-folder"
+    ],
+    [
+      "knit-scarf",
+      "knit-scarf"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "photo-ferry-buoy-post",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "ferry-buoy-post",
+      "result": "photo-ferry-buoy-post",
+      "keepSource": true
+    },
+    {
+      "id": "morning-milk-with-ginger-sugar-pack",
+      "kind": "cook",
+      "from": "morning-milk",
+      "to": "ginger-sugar-pack",
+      "result": "ginger-milk-tea",
+      "order": "either"
+    },
+    {
+      "id": "toast-with-fried-egg",
+      "kind": "cook",
+      "from": "toast",
+      "to": "fried-egg",
+      "result": "egg-sandwich",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "polaroid-camera",
+      "x": 111,
+      "y": 0,
+      "turn": 2
+    },
+    {
+      "type": "photo-ferry-buoy-post",
+      "x": 127,
+      "y": 153,
+      "turn": 0
+    },
+    {
+      "type": "ginger-milk-tea",
+      "x": 46,
+      "y": 152,
+      "turn": 0
+    },
+    {
+      "type": "egg-sandwich",
+      "x": 0,
+      "y": 26,
+      "turn": 0
+    },
+    {
+      "type": "ferry-ticket-folder",
+      "x": 198,
+      "y": 104,
+      "turn": 1
+    },
+    {
+      "type": "knit-scarf",
+      "x": 1,
+      "y": 89,
+      "turn": 0
+    }
+  ],
+  "hintOrder": [
+    0,
+    5,
+    3,
+    4,
+    2,
+    1
+  ],
+  "dayMs": 1200000
+}

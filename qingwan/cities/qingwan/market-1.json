@@ -1,0 +1,72 @@
+{
+  "id": "market-1",
+  "name": "清晨第一顿",
+  "art": "market",
+  "stampSlot": 0,
+  "box": {
+    "width": 240,
+    "height": 120,
+    "fittings": []
+  },
+  "items": {
+    "rice": "热米饭",
+    "nori": "脆海苔",
+    "morning-milk": "鲜奶瓶",
+    "ceramic-mug": "小陶杯",
+    "onigiri-nori": "海苔饭团"
+  },
+  "bag": [
+    [
+      "rice",
+      "rice"
+    ],
+    [
+      "nori",
+      "nori"
+    ],
+    [
+      "morning-milk",
+      "morning-milk"
+    ],
+    [
+      "ceramic-mug",
+      "ceramic-mug"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "rice-with-nori",
+      "kind": "cook",
+      "from": "rice",
+      "to": "nori",
+      "result": "onigiri-nori",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "onigiri-nori",
+      "x": 0,
+      "y": 15,
+      "turn": 0
+    },
+    {
+      "type": "morning-milk",
+      "x": 196,
+      "y": 6,
+      "turn": 0
+    },
+    {
+      "type": "ceramic-mug",
+      "x": 96,
+      "y": 0,
+      "turn": 0
+    }
+  ],
+  "hintOrder": [
+    0,
+    2,
+    1
+  ],
+  "dayMs": 1200000
+}

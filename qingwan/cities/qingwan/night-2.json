@@ -1,0 +1,104 @@
+{
+  "id": "night-2",
+  "name": "炭火烤鱿鱼",
+  "art": "night-market",
+  "stampSlot": 1,
+  "box": {
+    "width": 220,
+    "height": 200,
+    "fittings": [
+      {
+        "art": "liner-half-divider",
+        "x": 135,
+        "y": 0
+      }
+    ]
+  },
+  "items": {
+    "raw-squid": "小鱿鱼",
+    "bbq-spice-pack": "椒盐竹签包",
+    "toast": "厚切吐司",
+    "fried-egg": "太阳煎蛋",
+    "shell-windchime": "贝壳风铃",
+    "folding-fan": "竹骨折扇",
+    "grilled-squid-skewer": "炭烤鱿鱼串",
+    "egg-sandwich": "厚蛋三明治"
+  },
+  "bag": [
+    [
+      "raw-squid",
+      "raw-squid"
+    ],
+    [
+      "bbq-spice-pack",
+      "bbq-spice-pack"
+    ],
+    [
+      "toast",
+      "toast"
+    ],
+    [
+      "fried-egg",
+      "fried-egg"
+    ],
+    [
+      "shell-windchime",
+      "shell-windchime"
+    ],
+    [
+      "folding-fan",
+      "folding-fan"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "raw-squid-with-bbq-spice-pack",
+      "kind": "cook",
+      "from": "raw-squid",
+      "to": "bbq-spice-pack",
+      "result": "grilled-squid-skewer",
+      "order": "either"
+    },
+    {
+      "id": "toast-with-fried-egg",
+      "kind": "cook",
+      "from": "toast",
+      "to": "fried-egg",
+      "result": "egg-sandwich",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "grilled-squid-skewer",
+      "x": 0,
+      "y": 151,
+      "turn": 0
+    },
+    {
+      "type": "egg-sandwich",
+      "x": 13,
+      "y": 7,
+      "turn": 0
+    },
+    {
+      "type": "shell-windchime",
+      "x": 158,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "folding-fan",
+      "x": 0,
+      "y": 69,
+      "turn": 0
+    }
+  ],
+  "hintOrder": [
+    3,
+    1,
+    0,
+    2
+  ],
+  "dayMs": 1200000
+}

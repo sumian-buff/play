@@ -1,0 +1,116 @@
+{
+  "id": "night-4",
+  "name": "绵绵冰与串",
+  "art": "night-market",
+  "stampSlot": 3,
+  "box": {
+    "width": 240,
+    "height": 250,
+    "fittings": [
+      {
+        "art": "liner-half-divider",
+        "x": 155,
+        "y": 0
+      }
+    ]
+  },
+  "items": {
+    "shaved-ice": "碎冰碗",
+    "mango-chunks": "蜜渍芒果",
+    "raw-squid": "小鱿鱼",
+    "bbq-spice-pack": "椒盐竹签包",
+    "cap": "渔夫帽",
+    "folding-fan": "竹骨折扇",
+    "sea-salt-jar": "海盐罐",
+    "mango-shaved-ice": "芒果绵绵冰",
+    "grilled-squid-skewer": "炭烤鱿鱼串"
+  },
+  "bag": [
+    [
+      "shaved-ice",
+      "shaved-ice"
+    ],
+    [
+      "mango-chunks",
+      "mango-chunks"
+    ],
+    [
+      "raw-squid",
+      "raw-squid"
+    ],
+    [
+      "bbq-spice-pack",
+      "bbq-spice-pack"
+    ],
+    [
+      "cap",
+      "cap"
+    ],
+    [
+      "folding-fan",
+      "folding-fan"
+    ],
+    [
+      "sea-salt-jar",
+      "sea-salt-jar"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "shaved-ice-with-mango-chunks",
+      "kind": "cook",
+      "from": "shaved-ice",
+      "to": "mango-chunks",
+      "result": "mango-shaved-ice",
+      "order": "either"
+    },
+    {
+      "id": "raw-squid-with-bbq-spice-pack",
+      "kind": "cook",
+      "from": "raw-squid",
+      "to": "bbq-spice-pack",
+      "result": "grilled-squid-skewer",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "mango-shaved-ice",
+      "x": 156,
+      "y": 79,
+      "turn": 0
+    },
+    {
+      "type": "grilled-squid-skewer",
+      "x": 0,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "cap",
+      "x": 38,
+      "y": 141,
+      "turn": 0
+    },
+    {
+      "type": "folding-fan",
+      "x": 0,
+      "y": 40,
+      "turn": 0
+    },
+    {
+      "type": "sea-salt-jar",
+      "x": 0,
+      "y": 117,
+      "turn": 2
+    }
+  ],
+  "hintOrder": [
+    2,
+    3,
+    4,
+    0,
+    1
+  ],
+  "dayMs": 1200000
+}

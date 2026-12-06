@@ -1,0 +1,128 @@
+{
+  "id": "lighthouse-4",
+  "name": "礁石海鸥声",
+  "art": "lighthouse",
+  "stampSlot": 3,
+  "box": {
+    "width": 240,
+    "height": 230,
+    "fittings": [
+      {
+        "art": "liner-corner-pad",
+        "x": 156,
+        "y": 146
+      }
+    ]
+  },
+  "tools": {
+    "polaroid-camera": 1
+  },
+  "items": {
+    "polaroid-camera": "晴湾拍立得",
+    "seagull-post": "礁石海鸥木桩",
+    "toast": "厚切吐司",
+    "blueberry-jam": "蓝莓果酱",
+    "flatbread": "手擀薄面饼",
+    "fish": "晴湾小银鱼",
+    "binoculars": "双筒望远镜",
+    "photo-seagull-post": "海鸥木桩照片",
+    "jam-toast-box": "果酱野餐盒",
+    "grilled-fish-roll": "烤银鱼卷"
+  },
+  "bag": [
+    [
+      "polaroid-camera",
+      "polaroid-camera"
+    ],
+    [
+      "seagull-post",
+      "seagull-post"
+    ],
+    [
+      "toast",
+      "toast"
+    ],
+    [
+      "blueberry-jam",
+      "blueberry-jam"
+    ],
+    [
+      "flatbread",
+      "flatbread"
+    ],
+    [
+      "fish",
+      "fish"
+    ],
+    [
+      "binoculars",
+      "binoculars"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "photo-seagull-post",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "seagull-post",
+      "result": "photo-seagull-post",
+      "keepSource": true
+    },
+    {
+      "id": "toast-with-blueberry-jam",
+      "kind": "cook",
+      "from": "toast",
+      "to": "blueberry-jam",
+      "result": "jam-toast-box",
+      "order": "either"
+    },
+    {
+      "id": "flatbread-with-fish",
+      "kind": "cook",
+      "from": "flatbread",
+      "to": "fish",
+      "result": "grilled-fish-roll",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "polaroid-camera",
+      "x": 111,
+      "y": 49,
+      "turn": 0
+    },
+    {
+      "type": "photo-seagull-post",
+      "x": 106,
+      "y": 154,
+      "turn": 0
+    },
+    {
+      "type": "jam-toast-box",
+      "x": 0,
+      "y": 125,
+      "turn": 1
+    },
+    {
+      "type": "grilled-fish-roll",
+      "x": 69,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "binoculars",
+      "x": 0,
+      "y": 38,
+      "turn": 0
+    }
+  ],
+  "hintOrder": [
+    0,
+    2,
+    3,
+    4,
+    1
+  ],
+  "dayMs": 1200000
+}

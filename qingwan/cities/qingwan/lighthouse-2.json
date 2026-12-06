@@ -1,0 +1,108 @@
+{
+  "id": "lighthouse-2",
+  "name": "横景竖着拍",
+  "art": "lighthouse",
+  "stampSlot": 1,
+  "box": {
+    "width": 240,
+    "height": 210,
+    "fittings": []
+  },
+  "tools": {
+    "polaroid-camera": 1
+  },
+  "items": {
+    "polaroid-camera": "晴湾拍立得",
+    "coastal-bench": "海边木长椅",
+    "toast": "厚切吐司",
+    "fried-egg": "太阳煎蛋",
+    "binoculars": "双筒望远镜",
+    "sea-salt-jar": "海盐罐",
+    "photo-coastal-bench": "长椅照片",
+    "egg-sandwich": "厚蛋三明治"
+  },
+  "bag": [
+    [
+      "polaroid-camera",
+      "polaroid-camera"
+    ],
+    [
+      "coastal-bench",
+      "coastal-bench"
+    ],
+    [
+      "toast",
+      "toast"
+    ],
+    [
+      "fried-egg",
+      "fried-egg"
+    ],
+    [
+      "binoculars",
+      "binoculars"
+    ],
+    [
+      "sea-salt-jar",
+      "sea-salt-jar"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "photo-coastal-bench",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "coastal-bench",
+      "result": "photo-coastal-bench",
+      "keepSource": true
+    },
+    {
+      "id": "toast-with-fried-egg",
+      "kind": "cook",
+      "from": "toast",
+      "to": "fried-egg",
+      "result": "egg-sandwich",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "polaroid-camera",
+      "x": 0,
+      "y": 10,
+      "turn": 0
+    },
+    {
+      "type": "photo-coastal-bench",
+      "x": 116,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "egg-sandwich",
+      "x": 1,
+      "y": 115,
+      "turn": 0
+    },
+    {
+      "type": "binoculars",
+      "x": 116,
+      "y": 119,
+      "turn": 0
+    },
+    {
+      "type": "sea-salt-jar",
+      "x": 166,
+      "y": 33,
+      "turn": 0
+    }
+  ],
+  "hintOrder": [
+    0,
+    3,
+    2,
+    4,
+    1
+  ],
+  "dayMs": 1200000
+}

@@ -1,0 +1,114 @@
+{
+  "id": "lighthouse-3",
+  "name": "午后野餐角",
+  "art": "lighthouse",
+  "stampSlot": 2,
+  "box": {
+    "width": 240,
+    "height": 200,
+    "fittings": [
+      {
+        "art": "liner-corner-pad",
+        "x": 156,
+        "y": 116
+      }
+    ]
+  },
+  "tools": {
+    "polaroid-camera": 1
+  },
+  "items": {
+    "polaroid-camera": "晴湾拍立得",
+    "lighthouse": "红白灯塔",
+    "fresh-lime": "鲜切青柠",
+    "soda-bottle": "玻璃汽水瓶",
+    "enamel-kettle": "搪瓷手冲壶",
+    "sea-salt-jar": "海盐罐",
+    "photo-lighthouse": "灯塔照片",
+    "lime-sea-soda": "青柠海盐汽水"
+  },
+  "bag": [
+    [
+      "polaroid-camera",
+      "polaroid-camera"
+    ],
+    [
+      "lighthouse",
+      "lighthouse"
+    ],
+    [
+      "fresh-lime",
+      "fresh-lime"
+    ],
+    [
+      "soda-bottle",
+      "soda-bottle"
+    ],
+    [
+      "enamel-kettle",
+      "enamel-kettle"
+    ],
+    [
+      "sea-salt-jar",
+      "sea-salt-jar"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "photo-lighthouse",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "lighthouse",
+      "result": "photo-lighthouse",
+      "keepSource": true
+    },
+    {
+      "id": "fresh-lime-with-soda-bottle",
+      "kind": "cook",
+      "from": "fresh-lime",
+      "to": "soda-bottle",
+      "result": "lime-sea-soda",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "polaroid-camera",
+      "x": 2,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "photo-lighthouse",
+      "x": 183,
+      "y": 0,
+      "turn": 0
+    },
+    {
+      "type": "lime-sea-soda",
+      "x": 0,
+      "y": 100,
+      "turn": 0
+    },
+    {
+      "type": "enamel-kettle",
+      "x": 49,
+      "y": 106,
+      "turn": 0
+    },
+    {
+      "type": "sea-salt-jar",
+      "x": 124,
+      "y": 64,
+      "turn": 1
+    }
+  ],
+  "hintOrder": [
+    0,
+    3,
+    4,
+    1,
+    2
+  ],
+  "dayMs": 1200000
+}

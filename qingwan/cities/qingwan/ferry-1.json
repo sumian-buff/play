@@ -1,0 +1,114 @@
+{
+  "id": "ferry-1",
+  "name": "渡口等船来",
+  "art": "ferry",
+  "stampSlot": 0,
+  "box": {
+    "width": 260,
+    "height": 250,
+    "fittings": [
+      {
+        "art": "liner-t-divider",
+        "x": 52,
+        "y": 124
+      }
+    ]
+  },
+  "tools": {
+    "polaroid-camera": 1
+  },
+  "items": {
+    "polaroid-camera": "晴湾拍立得",
+    "boat": "木壳渡轮",
+    "flatbread": "手擀薄面饼",
+    "fish": "晴湾小银鱼",
+    "ferry-ticket-folder": "船票夹",
+    "knit-scarf": "海风围巾",
+    "photo-boat": "渡轮照片",
+    "grilled-fish-roll": "烤银鱼卷"
+  },
+  "bag": [
+    [
+      "polaroid-camera",
+      "polaroid-camera"
+    ],
+    [
+      "boat",
+      "boat"
+    ],
+    [
+      "flatbread",
+      "flatbread"
+    ],
+    [
+      "fish",
+      "fish"
+    ],
+    [
+      "ferry-ticket-folder",
+      "ferry-ticket-folder"
+    ],
+    [
+      "knit-scarf",
+      "knit-scarf"
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "photo-boat",
+      "kind": "photo",
+      "from": "polaroid-camera",
+      "to": "boat",
+      "result": "photo-boat",
+      "keepSource": true
+    },
+    {
+      "id": "flatbread-with-fish",
+      "kind": "cook",
+      "from": "flatbread",
+      "to": "fish",
+      "result": "grilled-fish-roll",
+      "order": "either"
+    }
+  ],
+  "finish": [
+    {
+      "type": "polaroid-camera",
+      "x": 0,
+      "y": 16,
+      "turn": 1
+    },
+    {
+      "type": "photo-boat",
+      "x": 0,
+      "y": 147,
+      "turn": 0
+    },
+    {
+      "type": "grilled-fish-roll",
+      "x": 92,
+      "y": 0,
+      "turn": 2
+    },
+    {
+      "type": "ferry-ticket-folder",
+      "x": 117,
+      "y": 50,
+      "turn": 0
+    },
+    {
+      "type": "knit-scarf",
+      "x": 119,
+      "y": 86,
+      "turn": 1
+    }
+  ],
+  "hintOrder": [
+    0,
+    2,
+    4,
+    3,
+    1
+  ],
+  "dayMs": 1200000
+}
