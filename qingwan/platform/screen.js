@@ -3,16 +3,20 @@ import { startEntrance } from '../travel/entrance.js';
 import { firstCity, readCity } from '../data/city-index.js';
 import { loadPacking } from '../data/packing-level.js';
                                                                
-const audioFiles = {"music":{"memories":"memories.mp3","trouble":"trouble.mp3","qingwan":"home.mp3","market":"market.mp3","lighthouse":"lighthouse.mp3","night-market":"night-market.mp3","ferry":"ferry.mp3","home":"home.mp3","writing":"writing.mp3"},"effects":{"drop":"drop.wav","latch":"latch.wav","finish":"finish.wav","clear":"clear.wav","star-1":"star-1.wav","star-2":"star-2.wav","star-3":"star-3.wav","cook":"cook.wav","rotate":"rotate.wav","zip":"zip.wav","buzz":"buzz.wav","message":"message.wav","shutter":"shutter.wav","heartbeat":"heartbeat.wav","crowd":"crowd.wav","applause":"applause.wav","wind":"wind.wav","pen":"pen.wav"}};
+const audioFiles = {"music":{"memories":"memories.mp3","trouble":"trouble.mp3","qingwan":"home.mp3","market":"market.mp3","lighthouse":"lighthouse.mp3","night-market":"night-market.mp3","ferry":"ferry.mp3","home":"home.mp3","writing":"writing.mp3"},"effects":{"drop":"drop.wav","latch":"latch.wav","finish":"finish.wav","clear":"clear.wav","promotion":"promotion.wav","star-1":"star-1.wav","star-2":"star-2.wav","star-3":"star-3.wav","cook":"cook.wav","rotate":"rotate.wav","zip":"zip.wav","buzz":"buzz.wav","message":"message.wav","shutter":"shutter.wav","heartbeat":"heartbeat.wav","crowd":"crowd.wav","applause":"applause.wav","wind":"wind.wav","pen":"pen.wav"}};
 import { prepareSave, restoreSave } from '../core/save.js';
                                              
 import { openProfile } from '../core/profile.js';
 import { nextLevel } from '../core/game.js';
-import { dueStories, stories } from '../story/catalog.js';
+import { openingStories, stories } from '../story/catalog.js';
 import { createPlayer } from '../story/player.js';
                                                               
 import { createMangaPlayer } from '../story/manga.js';
                                                      
+import { assignment, progressLine, issues, receiveSubject } from '../core/editorial.js';
+import { createPersonnel, redDot } from '../view/personnel.js';
+import { promotionBeat } from '../view/publication.js';
+import { panel, label } from '../view/story-art.js';
 import { createRoom } from '../view/home.js';
                                                        
                                                       
@@ -66,7 +70,7 @@ export function mount(canvas         , host      , announce                     
   const prefix='suitcase/'+firstCity+'/';
   const slots                          =[null,null];
   try { slots[0]=host.get(prefix+0); slots[1]=host.get(prefix+1); } catch { /* Volatile storage. */ }
-  const restored=restoreSave(slots), profile=openProfile(host,!!restored), {audio}=host;
+  const restored=restoreSave(slots), profile=openProfile(host), {audio}=host;
   audio.mute(profile.data.muted);
   audio.music('home');
   async function loadAudio(pack          ) {
@@ -82,10 +86,11 @@ export function mount(canvas         , host      , announce                     
     } catch { /* Optional sound stays silent when its package is unavailable. */ }
   }
   let player                        =null, lastTime=host.now();
-  let mangaPackage                        ;
+  const mangaPackages=new Map                      ();
   function mangaImage(file       ) {
-    mangaPackage ??= host.download('manga').catch(error=>{ mangaPackage=undefined; throw error; });
-    return mangaPackage.then(()=>host.image(file));
+    const name=file.split('/')[0];
+    if (!mangaPackages.has(name)) mangaPackages.set(name,host.download(name).catch(error=>{mangaPackages.delete(name);throw error;}));
+    return mangaPackages.get(name) .then(()=>host.image(file));
   }
   function sceneArea() {
     if (player?.kind!=='manga') return transform(view);
@@ -117,15 +122,24 @@ export function mount(canvas         , host      , announce                     
     if (!player && play) audio.music(profile.data.inRoom ?
       (['collect','writing','ready'].includes(profile.data.stage)?'writing':'home') : play.level().art         );
   }
-  const room=createRoom(profile,()=>play .app.game,audio.sound,()=>{
+  const task=()=>assignment(play .content,play .app.game,profile.current());
+  const replay=(id       )=>startStories(stories.filter(s=>s.id===id));
+  const file=createPersonnel(profile,task,replay);
+  function openFile(tab=1){file.open(tab);play?.pause(true);}
+  function afterPrint(){
+    const queue=profile.remainingStories().map(id=>stories.find(s=>s.id===id) );
+    startStories(queue,()=>{profile.finishStories();room.reset();});
+  }
+  const room=createRoom(profile,()=>play .app.game,task,audio.sound,()=>{
     const p=play , next=nextLevel(p.content.rules,p.app.game);
-    profile.leaveRoom();
+    if(!profile.leaveRoom())return;
     p.app.album=true; p.app.page=p.content.city.sections.findIndex(s=>s.levels.includes(next ?? p.app.game.level));
     p.pause(hidden);sceneMusic(); announce?.(visibleState());
-  },id=>startStories(stories.filter(s=>s.id===id)),()=>startStories(stories.filter(s=>s.at==='promotion')));
+  },replay,afterPrint,()=>openFile(0));
   function showRoom() {
-    const p=play , game=p.app.game;
-    profile.enterRoom(game.phase==='sealed'?game.run:profile.data.returnRun,!!game.cleared['ferry-5']);
+    const p=play ,original=p.app.game,game=receiveSubject(original,task());
+    if(game!==original){p.app.game=game;saveBox(game);}
+    profile.enterRoom(game.phase==='sealed'?game.run:profile.data.returnRun,task());
     room.reset();p.pause(true);sceneMusic();announce?.(visibleState());
   }
   const visibleState=()             => player ? {phase:'story',id:player.story.id,shot:player.index+1,
@@ -140,18 +154,29 @@ export function mount(canvas         , host      , announce                     
     ctx .beginPath(); ctx .rect(0,0,390,area.height); ctx .clip();
     if (player?.kind==='manga') drawManga(ctx ,area.height,player);
     else if (player) drawStory(ctx ,area.height,player,storyPicture(player));
+    else if (play && file.tab>=0) file.draw(ctx ,area.height,play.content.pictures);
     else if (play && profile.data.inRoom) room.draw(ctx ,area.height,play.content.pictures);
-    else if (state.phase==='city' && play) drawPacking(ctx ,play);
+    else if (state.phase==='city' && play) {
+      drawPacking(ctx ,play);
+      if(play.app.album){
+        const r=play.ui().file;
+        panel(ctx ,r.x,r.y,r.w,r.h,4,'#e6cd9e');
+        const line=profile.data.archive.length===issues.length?'晴湾四期已刊登':progressLine(task(),profile.current());
+        label(ctx ,line+'  ›',r.x+12,r.y+r.h/2,15,'#60422f','left',true);
+        if(profile.data.unread)redDot(ctx ,r.x+r.w-12,r.y+9);
+      } else if(profile.data.unread){const r=play.ui().card;redDot(ctx ,r.x+r.w-9,r.y+6);}
+    }
     else {
       draw(ctx ,area.height,state,titleArt?.[0],titleArt?.[1],titleBg,titleTime);
       if (state.phase==='station') drawMusicTag(ctx ,area.height);
     }
-    drawSpeaker(ctx ,controls().speaker,profile.data.muted);
+    if(player || file.tab<0)drawSpeaker(ctx ,controls().speaker,profile.data.muted);
     if (creditsOpen) drawMusicCredits(ctx ,area.height);
     ctx .restore();
   }
   function startStories(queue               , after          ) {
-    if (!play || !queue.length) return;
+    if (!play) return;
+    if (!queue.length){after?.();return;}
     play.pause(true); active=null;
     let cursor=0;
     function begin() {
@@ -163,7 +188,7 @@ export function mount(canvas         , host      , announce                     
       function finished() {
         profile.watched(script.id); cursor++;
         if (cursor<queue.length) { begin(); return; }
-        player=null; area=sceneArea(); images.clear(); lastShot=null; after?.(); play .pause(hidden || profile.data.inRoom); sceneMusic(); announce?.(visibleState()); paint();
+        player=null; area=sceneArea(); images.clear(); lastShot=null; after?.(); play .pause(hidden || profile.data.inRoom || file.tab>=0 || !!player); sceneMusic(); announce?.(visibleState()); paint();
       }
       player='pages' in script ? createMangaPlayer(script,output,finished,mangaImage) : createPlayer(script,output,finished);
       area=sceneArea();
@@ -171,15 +196,11 @@ export function mount(canvas         , host      , announce                     
     }
     begin();
   }
-  function due() {
-    return play ? dueStories(profile.data.seen,play.content.city.levels,play.app.game.cleared,profile.data.legacy) : [];
-  }
   function milestone() {
     if (!play || player || profile.data.inRoom || !play.app.stamped ||
         !play.content.city.sections.some(s=>s.levels.at(-1)===play .app.game.level) ||
         profile.data.returnRun===play.app.game.run) return false;
-    const queue=due();
-    if (queue.length) startStories(queue,showRoom); else {showRoom();paint();}
+    showRoom();paint();
     return true;
   }
   let frameGeneration = 0;
@@ -200,6 +221,7 @@ export function mount(canvas         , host      , announce                     
       if (player && (player.index!==before || (player.kind==='manga' && revealed!==player.revealed))) announce?.(visibleState());
       paint(); schedule(); return;
     }
+    if(file.tab>=0){schedule();return;}
     if (profile.data.inRoom) {
       if (room.tick(delta)) {sceneMusic();paint();}
       schedule();return;
@@ -215,17 +237,20 @@ export function mount(canvas         , host      , announce                     
     lastGame = a.game; lastScroll = a.scroll; lastEffect = effect; lastHint = a.hint; lastClock = clock;
     schedule();
   }
+  function saveBox(game     ){
+    const update=prepareSave(slots,game);
+    if(!update)return;
+    slots[update.index]=update.value;
+    try {host.set(prefix+update.index,update.value);} catch { /* Keep the live session playable. */ }
+  }
   const enter = startEntrance(async id => {
     await host.download(id);
     const city = readCity(await host.json('cities/'+id+'/city.json'),id);
     await Promise.all(['home',...city.sections.filter(s=>s.art!=='market').map(s=>s.art)].map(name=>host.download(name)));
     const content=await loadPacking(city,{json:host.json,image:caseImage});
     play = createPlay(content,{...host, profile, home:showRoom, sound:audio.sound, save(game) {
-      const update = prepareSave(slots,game);
-      if (update) {
-        slots[update.index] = update.value;
-        try { host.set(prefix+update.index,update.value); } catch { /* Keep the live session playable. */ }
-      }
+      profile.observe(assignment(content,game,profile.current()));
+      saveBox(game);
     }},host.now,restored);
     play.app.height = area.height; play.app.scale = area.scale;
     if (hidden) play.pause(true);
@@ -234,10 +259,12 @@ export function mount(canvas         , host      , announce                     
     state=next;
     if (next.phase==='city') {
       void loadAudio('music'); void loadAudio('music2');
-      const queue=due();
-      if (queue.length) startStories(queue,queue.some(s=>typeof s.at==='number')?showRoom:undefined);
-      else if (profile.data.inRoom || play .app.game.phase==='home') showRoom();
-      else if (!milestone()) sceneMusic();
+      function resume() {
+        if(!profile.data.introClosed){openFile();return;}
+        if(profile.data.inRoom || play .app.game.phase==='home'){showRoom();return;}
+        if(!milestone())sceneMusic();
+      }
+      startStories(openingStories(profile.data.seen),resume);
       lastTime=host.now();
     }
     paint(); announce?.(visibleState());
@@ -248,10 +275,12 @@ export function mount(canvas         , host      , announce                     
     const pos={x,y};
     if (creditsOpen) return 'close-credits';
     if (state.phase==='station' && contains(musicTagRect(area.height),pos)) return 'open-credits';
+    if(!player && file.tab>=0)return 'file';
     if (contains(controls().speaker,pos)) return 'speaker';
     if (player) return contains(controls().skip,pos)?'skip':'film';
     if (state.phase!=='city') return contains(caseRect(area.height),pos)?'case':'outside';
     if (profile.data.inRoom) return 'room';
+    if(play?.app.album && contains(play.ui().file,pos))return 'open-file';
     return 'packing';
   }
   function touch(kind      ,id       ,x       ,y       ) {
@@ -265,6 +294,7 @@ export function mount(canvas         , host      , announce                     
     if (id!==active) return;
     if (kind==='up') audio.unlock();
     if (kind==='up' || kind==='cancel') active=null;
+    if(owner==='file' && !player){file.input(kind,{x:px,y:py},area.height);play?.pause(hidden || !!player || file.tab>=0 || profile.data.inRoom);paint();return;}
     if (owner==='room' && !player) { room.input(kind,{x:px,y:py},area.height); sceneMusic();paint();return; }
     if (owner==='packing' && !player) {
       play?.input(kind,px,py);
@@ -281,6 +311,7 @@ export function mount(canvas         , host      , announce                     
     }
     if (kind!=='up' || target(px,py)!==owner) return;
     switch (owner) {
+      case 'open-file': openFile();break;
       case 'open-credits': creditsOpen=true; break;
       case 'close-credits': creditsOpen=false; break;
       case 'speaker': profile.toggleMute(); audio.mute(profile.data.muted); break;
@@ -305,7 +336,7 @@ export function mount(canvas         , host      , announce                     
   function visibility(hide         ) {
     if (hidden === hide) return;
     frameGeneration++;
-    hidden = hide; active = null; lastTime=host.now(); audio.visibility(hide); room.input('cancel',{x:0,y:0},area.height); play?.pause(hide || !!player || profile.data.inRoom);
+    hidden = hide; active = null; lastTime=host.now(); audio.visibility(hide); room.input('cancel',{x:0,y:0},area.height); play?.pause(hide || !!player || profile.data.inRoom || file.tab>=0);
     if (!hide) { paint(); schedule(); }
   }
   // The replay observes the normal game. All points are in the shared 390-unit layout.
@@ -314,19 +345,20 @@ export function mount(canvas         , host      , announce                     
       titleReady:!!titleArt,musicTag:musicTagRect(area.height)};
     if (player?.kind==='manga') return {...base,story:player.story.id,shot:player.index+1,elapsed:player.elapsed,
       page:player.index+1,panels:player.story.pages[player.index].panels.length,revealed:player.revealed,
-      pageReady:!!player.picture,turning:!!player.from,failed:player.failed,skip:controls().skip};
+      pendingManga:player.story.pending===true,pageReady:!!player.picture,turning:!!player.from,failed:player.failed,skip:controls().skip};
     if (player) return {...base,story:player.story.id,shot:player.index+1,elapsed:player.elapsed,
       phone:player.story.shots[player.index].phone?.page,skip:skipRect};
     if (!play) return base;
     const {app, content} = play, u = play.ui();
+    const editorial={fileTab:file.tab,fileDetail:file.detail,fileUi:file.layout(area.height),unread:profile.data.unread,archive:profile.data.archive,seen:profile.data.seen};
     const level = play.level();
-    if (profile.data.inRoom) return {...base,level:level.id,room:room.layout(area.height),stage:profile.data.stage,
-      photos:app.game.photos ?? [],selected:profile.data.selected,extras:profile.data.extras,job:profile.data.job,claimedUnique:app.game.claimedUnique};
+    if (profile.data.inRoom) return {...base,...editorial,level:level.id,issue:profile.data.issue,age:room.age,beat:promotionBeat(room.age),phoneOpen:room.phone,room:room.layout(area.height),stage:profile.data.stage,
+      photos:app.game.photos ?? [],selected:profile.data.selected,subject:profile.data.subject,job:profile.data.job,claimedUnique:app.game.claimedUnique};
     const goals = level.finish.map(goal => {
       const a = grip(shape(content.masks[goal.type],goal.turn));
       return {...goal, touch:{x:u.board.x+(goal.x+a.x)*u.board.cell,y:u.board.y+(goal.y+a.y)*u.board.cell+lift}};
     });
-    return { ...base, tutorial:play.lesson(), album:app.album,page:app.page, ui:u, goals, level:level.id, scrolling:app.speed!==0, cleared:app.game.cleared,
+    return { ...base,...editorial, tutorial:play.lesson(), album:app.album,page:app.page, ui:u, goals, level:level.id, scrolling:app.speed!==0, cleared:app.game.cleared,
       ending:play.ending(), claimedUnique:app.game.claimedUnique, pieces:app.game.pieces.map(p => ({
       id:p.id,type:p.type,place:p.place,pose:p.pose,paper:p.paper,turn:orientation(p)
     })), gesture:app.gesture?.mode, held:app.gesture?.id, preview:app.preview, received:app.received,

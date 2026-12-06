@@ -1,7 +1,7 @@
                                        
 
                                                                 
-export const saveVersion = 1;
+export const saveVersion = 2;
 
 // FNV-1a over the serialized UTF-16 code units, for damaged or partial local writes.
 function checksum(payload        ) {

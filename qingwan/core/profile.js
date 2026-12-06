@@ -1,59 +1,71 @@
-const jobs = [{"id":"intern-editor","name":"实习编辑","hourlyWage":10},{"id":"editor","name":"编辑","hourlyWage":15}];
+import { issues, officeStory } from './editorial.js';
+                                                          
 
                                                            
                                                                                   
-                                                                                 
-const stages             =['none','collect','writing','ready','published','promoted'];
+                                                                                     
                    
                                                                                    
-                                                                                                      
-const key='suitcase/story-profile/v1';
-export function openProfile(store      , hasOldBox        ) {
-  const data        ={muted:false,seen:[],learned:[],legacy:hasOldBox,
-    inRoom:false,leftRoom:false,returnRun:0,stage:'none',job:'intern-editor',selected:[],extras:[]};
+                                                                      
+                                                                                                       
+ 
+const key='suitcase/story-profile/v2';
+const stages             =['none','collect','writing','ready','published','promotion','stories'];
+const strings=(v        )              =>Array.isArray(v) && v.every(x=>typeof x==='string');
+export function openProfile(store      ) {
+  const data        ={inRoom:false,leftRoom:false,returnRun:0,stage:'none',job:'intern-editor',
+    issue:0,archive:[],selected:[],subject:false,unread:false,progress:'',introClosed:false,muted:false,seen:[],learned:[]};
   try {
     const raw=JSON.parse(store.get(key) ?? 'null');
-    if (raw && typeof raw==='object') {
-      data.inRoom=raw.inRoom===true; data.leftRoom=raw.leftRoom===true;
-      if (Number.isSafeInteger(raw.returnRun)) data.returnRun=raw.returnRun;
-      if (stages.includes(raw.stage)) data.stage=raw.stage;
-      data.job=jobs.some(job=>job.id===raw.job) ? raw.job : data.stage==='promoted'?'editor':'intern-editor';
-      const ids=(value        )          => Array.isArray(value) ? [...new Set(value.filter((v)             => typeof v==='string'))] : [];
-      data.selected=ids(raw.selected).slice(0,3); data.extras=ids(raw.extras).slice(0,4);
-      data.muted=raw.muted===true; data.legacy=raw.legacy===true;
-      if (Array.isArray(raw.seen)) data.seen=raw.seen.filter((v        ) => typeof v==='string');
-      if (Array.isArray(raw.learned)) data.learned=raw.learned.filter((v       ) => ['cook','pack','rotate','hold','photo'].includes(v));
-    }
-  } catch { /* The current session can still keep progress. */ }
-  function persist() {
-    try { store.set(key,JSON.stringify(data)); } catch { /* Storage may be unavailable. */ }
+    if (raw && stages.includes(raw.stage) && Number.isInteger(raw.issue) && raw.issue>=0 && raw.issue<issues.length &&
+        Array.isArray(raw.archive) && raw.archive.length<=issues.length && raw.archive.every((e        )=>e && typeof e.souvenir==='string' && strings(e.photos)) &&
+        strings(raw.seen) && strings(raw.learned) && strings(raw.selected) && ['intern-editor','assistant-editor','editor'].includes(raw.job)) Object.assign(data,raw);
+  } catch { /* Start a new profile for unreadable storage. */ }
+  function persist() { try { store.set(key,JSON.stringify(data)); } catch { /* Keep live progress. */ } }
+  function current() {return data.stage==='none'?Math.min(issues.length-1,data.archive.length):data.issue;}
+  function observe(task           ) {
+    const signature=[current(),task.cleared,Number(task.owned),...task.photos].join('/');
+    if (signature===data.progress) return;
+    if (task.cleared || task.owned || task.photos.length) data.unread=true;
+    data.progress=signature; persist();
   }
-  persist();
-  return {data,
-    enterRoom(run       ,finished        ) {
+  return {data,current,observe,
+    enterRoom(run       ,task           ) {
       data.inRoom=true; data.returnRun=run;
-      if (finished && data.stage==='none') data.stage='collect';
+      if (data.stage==='none' && data.archive.length<issues.length && task.finished) {
+        data.issue=data.archive.length; data.stage='collect'; data.subject=false; data.selected=[]; data.unread=true;
+      }
       persist();
     },
-    leaveRoom(){data.inRoom=false; data.leftRoom=true; persist();},
-    clip(id       ,kind                   ,owned                  ) {
-      if (!owned.includes(id) || (data.stage!=='collect' && !(data.stage==='ready' && kind==='souvenir'))) return false;
-      const list=kind==='photo'?data.selected:data.extras;
-      if (list.includes(id) || list.length>=(kind==='photo'?3:4)) return false;
-      list.push(id);
-      if (kind==='photo' && list.length===3) data.stage='writing';
-      persist(); return true;
+    leaveRoom(){if (data.stage!=='none') return false; data.inRoom=false; data.leftRoom=true; persist();return true;},
+    clip(id       ,destination                     ,task           ) {
+      if (data.stage!=='collect') return false;
+      if (!data.subject && task.owned && id===task.section.souvenir && destination==='manuscript') data.subject=true;
+      else if (data.subject && destination===task.destination && task.photos.includes(id) && !data.selected.includes(id)) data.selected.push(id);
+      else return false;
+      if (data.subject && data.selected.length===task.needed) data.stage='writing';
+      persist();return true;
     },
-    advance(stage                              ) {
-      if (data.stage!==stage) return;
-      if (stage==='writing') data.stage='ready';
-      if (stage==='ready') data.stage='published';
-      if (stage==='published') {data.stage='promoted'; data.job='editor';}
+    written(){if(data.stage==='writing'){data.stage='ready'; persist();}},
+    submit(task           ){
+      if(data.stage!=='ready' || data.issue!==data.archive.length) return;
+      data.archive.push({photos:[...data.selected],souvenir:task.section.souvenir});
+      data.stage='published';data.unread=true;persist();
+    },
+    finishPrint(){
+      if(data.stage!=='published') return;
+      const rank=issues[data.issue].promotion;
+      if(rank){data.job=rank;data.stage='promotion';} else data.stage='stories';
       persist();
     },
-    toggleMute(){ data.muted=!data.muted; persist(); },
-    watched(id       ){ if (!data.seen.includes(id)) { data.seen.push(id); persist(); } },
-    learn(step       ){ if (!data.learned.includes(step)) { data.learned.push(step); persist(); } }
+    finishPromotion(){if(data.stage==='promotion'){data.stage='stories';persist();}},
+    finishStories(){if(data.stage==='stories'){data.stage='none';data.subject=false;data.selected=[];persist();}},
+    remainingStories(){return [officeStory(data.issue),...issues[data.issue].home].filter(id=>!data.seen.includes(id));},
+    readFile(){data.unread=false;persist();},
+    closeIntro(){data.introClosed=true;persist();},
+    toggleMute(){data.muted=!data.muted;persist();},
+    watched(id       ){if(!data.seen.includes(id)){data.seen.push(id);if(id.startsWith('office-')) data.unread=true;persist();}},
+    learn(step       ){if(!data.learned.includes(step)){data.learned.push(step);persist();}}
   };
 }
                                                           

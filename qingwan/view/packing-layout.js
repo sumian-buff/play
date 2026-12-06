@@ -56,11 +56,12 @@ export function packingLayout(content                , game      , height       
     id: p.id, x: inner.x + i % 3 * 113, y: inner.y + Math.floor(i / 3) * 33, w: 110, h: 32
   }));
   const zip = { x: 11, y: height - 56, w: 368, h: 51 };
-  const albumHeight = 88 + content.city.sections.length*88;
+  const albumHeight = 134 + content.city.sections.length*88;
   const album = {x:15,y:(height-albumHeight)/2,w:360,h:albumHeight};
   const closeAlbum = {x:album.x+album.w-53,y:album.y+9,w:44,h:44};
+  const file={x:album.x+19,y:album.y+70,w:album.w-38,h:42};
   const sectionRows = content.city.sections.map((section,index) => {
-    const y = album.y+80+index*88, step = (album.w-28)/section.levels.length;
+    const y = album.y+126+index*88, step = (album.w-28)/section.levels.length;
     const slots = section.levels.map((id,i) => ({id,x:album.x+14+i*step,y:y+21,w:step,h:52}));
     return {y,slots};
   });
@@ -69,7 +70,7 @@ export function packingLayout(content                , game      , height       
   const replay = {...next,x:next.x+next.w+5,w:85};
   const home = {...next,x:replay.x+replay.w+5,w:115};
   const counter = {x:bag.x+4,y:bag.y-38,w:116,h:62};
-  return {bag, inner, board, frame, tiles, parcels, bagCell, maxScroll, bagScroll, zip, album, closeAlbum, sectionRows,
+  return {bag, inner, board, frame, tiles, parcels, bagCell, maxScroll, bagScroll, zip, album, closeAlbum, file, sectionRows,
     receipt,next,replay,home,counter,
     track: { start: zip.x + 29, end: zip.x + zip.w - 29, y: zip.y + 32, teeth: 24 },
     post: { x: 310, y: 7, w: 66, h: 88 }, card: { x: 12, y: 13, w: 138, h: 40 },

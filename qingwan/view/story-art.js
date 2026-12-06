@@ -20,12 +20,36 @@ export function lines(c    ,value       ,width       ,size       ,serif=false) {
   if (line) out.push(line);
   return out;
 }
+// A short exposed strip of washi holds the paper against the surface.
+export function tape(c    ,x       ,y       ,width       ,angle       ) {
+  c.save();c.translate(x,y);c.rotate(angle);
+  c.beginPath();c.moveTo(-width/2,-3.8);c.lineTo(width/2,-4);
+  c.lineTo(width/2-1,0);c.lineTo(width/2,4);c.lineTo(-width/2,3.6);c.lineTo(-width/2+1,0);c.closePath();
+  c.fillStyle='rgba(212,168,100,.63)';c.fill();
+  c.strokeStyle='rgba(255,235,183,.52)';c.lineWidth=.8;
+  for(let i=-width/2+3;i<width/2-3;i+=4){
+    c.beginPath();c.moveTo(i,2.6);c.lineTo(i+2,-2.6);c.stroke();
+  }
+  c.restore();
+}
 export function paper(c    ,r     ,title       ) {
-  c.save(); c.translate(r.x+r.w/2,r.y+r.h/2); c.rotate(-.045);
-  panel(c,-r.w/2,-r.h/2+2,r.w,r.h,3,'#392b28');
-  panel(c,-r.w/2,-r.h/2,r.w,r.h,3,'#e8c998');
-  c.fillStyle='#957555'; c.fillRect(-r.w/2+4,-r.h/2+5,3,3);
-  label(c,title,1,0,14,'#523d2d','center',true); c.restore();
+  c.save();c.translate(r.x+r.w/2,r.y+r.h/2);c.rotate(-.025);
+  const x=-r.w/2,y=-r.h/2;
+  c.beginPath();c.moveTo(x+2,y+1);
+  for(let i=9;i<r.w;i+=9)c.lineTo(x+i,y+Math.sin(i*1.83)*1.1);
+  c.lineTo(-x-1,y+1);c.lineTo(-x-2,-1);c.lineTo(-x,-y-1);
+  for(let i=6;i<r.w;i+=8)c.lineTo(-x-i,-y+Math.sin(i*1.7)*1.35);
+  c.lineTo(x,-y-2);c.lineTo(x+1,-2);c.closePath();
+  c.shadowColor='rgba(90,54,22,.23)';c.shadowBlur=3;c.shadowOffsetY=1.8;
+  c.fillStyle='#f1ddb4';c.fill();c.shadowColor='transparent';
+  c.strokeStyle='rgba(173,132,83,.43)';c.lineWidth=.7;c.stroke();
+  c.strokeStyle='rgba(158,115,66,.16)';
+  for(let i=0;i<Math.ceil(r.w/7);i++){
+    const fx=x+4+(i*43)%(r.w-10),fy=y+3+(i*13)%(r.h-6);
+    c.beginPath();c.moveTo(fx,fy);c.lineTo(fx+2+(i%4),fy-.7);c.stroke();
+  }
+  tape(c,-r.w*.20,y+1,Math.min(35,r.w*.29),-.09);
+  label(c,title,0,1,14,'#523d2d','center',true);c.restore();
 }
 export const skipRect={x:312,y:14,w:67,h:40};
 export function speakerRect(scale       ) {

@@ -99,6 +99,9 @@ export function packAction(rules       , game      , action        ) {
       if (recipe.kind==='photo') {
         target.bagTurn=0;
         if (target.pose) target.pose={...target.pose,turn:0};
+        game.photosByLevel ??= {};
+        const local = game.photosByLevel[game.level] ??= [];
+        if (!local.includes(recipe.result)) local.push(recipe.result);
         game.photos ??= [];
         if (!game.photos.includes(recipe.result)) game.photos.push(recipe.result);
       }

@@ -53,7 +53,8 @@ export function levelRules(city      , ordered                , masks           
 export function sectionPath(city     , art       ) {
   return art==='market' ? 'cities/'+city.id+'/market/' : 'stops/'+art+'/';
 }
-export const homeArt=['room-manuscript-paper','room-travelogue-page','badge-intern-editor','badge-editor','pot-empty','pot-sprout','pot-leaves','pot-bloom','room-cat'];
+export const homeArt=['room-manuscript-paper','desk-badge-intern-editor','desk-badge-assistant-editor','desk-badge-editor','personnel-folder','file-paper','reader-postcard','promotion-ribbon','promotion-seal','promotion-stairs','magazine-spread','ferry-cover','photo-pouch','portrait-zhiyi','pot-empty','pot-sprout','pot-leaves','pot-bloom','room-cat'];
+export const portraits=['person-gu','person-xiaoman','person-majun','person-shenli'];
 export function loadPacking(city      , read        )                          {
   const base = 'cities/' + city.id + '/';
   return (async () => {
@@ -77,6 +78,8 @@ export function loadPacking(city      , read        )                          {
       for (const id of stickers) tasks.push(picture(id,base+id+'.png'));
       tasks.push(picture(section.background,base+section.background+'.jpg'));
     }
+    const available=await read.json('home/portraits.json').catch(()=>[])            ;
+    for (const id of portraits.filter(name=>Array.isArray(available) && available.includes(name))) tasks.push(picture(id,'home/'+id+'.png').catch(()=>{}));
     await Promise.all([...tasks,...commonArt.map(id => picture(id,'shared/'+id+'.png')),
       ...homeArt.map(id => picture(id,'home/'+id+'.png')),picture('bg-qingwan-room','home/bg-qingwan-room.jpg')]);
     return {city,levels,rules:levelRules(city,ordered,masks),pictures,masks};

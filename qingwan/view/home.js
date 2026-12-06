@@ -1,5 +1,6 @@
-const copy = {"first":"点旅行箱继续出发","collect":"把照片拖到稿纸上","missing":"照片还不够，点旅行箱回去采风","writing":"钢笔正沙沙作响…","ready":"把写好的游记寄给编辑部","bonus":"纪念品也能夹进稿件","submit":"交稿","published":"已刊登","promotion":"晴湾杂志社 · 晋升","title":"晴湾采风记","phone":"旧消息","close":"收起手机","stories":{"prologue":"序章","report":"杂志社报到","market-home":"早市归来","lighthouse-home":"灯塔归来","night-market-home":"夜市归来","ferry-home":"渡轮归来","ferry-evening":"升职之夜"},"bonusMark":"素材加分"};
-const jobs = [{"id":"intern-editor","name":"实习编辑","hourlyWage":10},{"id":"editor","name":"编辑","hourlyWage":15}];
+const copy = {"phone":"剧情回放","close":"收起手机","stories":{"prologue":"序章","office-report":"报到 · 一个人的桌子","office-1":"编辑部 · 没人愿意带的助理","market-home":"早市归来","office-2":"编辑部 · 抢功","lighthouse-home":"灯塔归来","office-3":"编辑部 · 五万","night-market-home":"夜市归来","office-4":"编辑部 · 下一站","ferry-evening":"升职之夜","ferry-home":"胖橘跟回家"}};
+import { badgeArt, issues, ranks } from '../core/editorial.js';
+                                                       
                                              
                                                  
                                                        
@@ -9,142 +10,150 @@ const jobs = [{"id":"intern-editor","name":"实习编辑","hourlyWage":10},{"id"
 import { contains, clamp } from './packing-layout.js';
                                                 
 import { paper, label, panel } from './story-art.js';
+import { art, mailEnvelope, writtenSheet, printMs, printContinueMs, promotionBeat, promotionBeats, settlement } from './publication.js';
+import { redDot } from './personnel.js';
 
 export function potStage(cleared                      ,published        ) {
   return published?'bloom':cleared['lighthouse-6']?'leaves':cleared['market-5']?'sprout':'empty';
 }
-export function createRoom(profile             ,game         , sound                   ,
-    depart         ,replay                  ,evening         ) {
+export function createRoom(profile             ,game         ,task               ,sound                   ,
+    depart         ,replay                  ,stories         ,file         ) {
   const data=profile.data;
-  let phone=false, age=0;
-  let drag                                                     =null, pressed='';
-  const published=()=>data.stage==='published' || data.stage==='promoted';
+  let phone=false,age=0,pressed='';
+  let drag                             =null;
   function layout(h       ) {
-    // All anchors follow the same 648 × 1152 illustration as the phone and old suitcase.
-    const rect=(x       ,y       ,w       ,height       )      => ({x:x*390,y:y*h,w:w*390,h:height*h});
-    const wall=(game().photos ?? []).map((id,i) => ({id,...rect(.045+i%4*.115,.153+Math.floor(i/4)*.071,.10,.071)}));
-    const shelf=game().claimedUnique.slice(0,4).map((id,i) => ({id,...rect(.045+i*.126,.249,.103,.058)}));
-    // More than four photos use the lower wall below the shelf.
-    for (let i=4;i<wall.length;i++) wall[i].y=h*.344;
-    const manuscript=rect(.263,.494,.413,.213);
-    const phoneRows=data.seen.filter(id => Object.hasOwn(copy.stories,id)).map((id,i) => ({
-      id,...rect(.23,.29+i*.048,.54,.046)
-    }));
-    return {wall,shelf,manuscript,phoneRows,phoneRect:rect(.82,.558,.17,.14),suitcase:rect(.0,.80,.41,.19),
-      envelope:rect(.62,.636,.29,.082),pot:rect(.676,.277,.13,.078),badge:rect(.042,.435,.15,.12),
-      // The ginger cat naps on the old suitcase once it has followed her home.
-      cat:rect(.05,.73,.30,.10),
-      phoneClose:rect(.27,.65,.46,.06)};
+    const rect=(x       ,y       ,w       ,height       )     =>({x:x*390,y:y*h,w:w*390,h:height*h});
+    const active=data.stage!=='none',last=data.archive.at(-1);
+    const photos=active?task().photos:last?.photos ?? [];
+    const wall=photos.map((id,i)=>({id,...rect(.045+i*.118,.158,.11,.076)}));
+    const gifts=active?[task().section.souvenir]:game().claimedUnique;
+    const shelf=gifts.map((id,i)=>({id,...rect(.034+i*.125,.249,.115,.058)}));
+    const phoneRows=data.seen.filter(id=>Object.hasOwn(copy.stories,id)).map((id,i)=>({id,...rect(.17,.172+i*.051,.66,.051)}));
+    return {wall,shelf,manuscript:rect(.27,.521,.387,.161),pouch:rect(.663,.516,.174,.094),
+      envelope:rect(.666,.622,.178,.054),phoneRect:rect(.845,.578,.14,.091),suitcase:rect(0,.80,.41,.19),
+      badge:rect(.098,.585,.165,.09),pot:rect(.676,.277,.13,.078),cat:rect(.05,.73,.30,.10),
+      phoneRows,phoneClose:rect(.27,.775,.46,.065)};
   }
   function target(point      ,h       ) {
     const u=layout(h);
-    if (data.stage==='writing' || data.stage==='published' || (data.stage==='promoted' && !data.seen.includes('ferry-evening'))) return '';
-    if (phone) return u.phoneRows.find(r=>contains(r,point))?.id ?? 'close';
-    if (data.stage==='ready' && contains(u.envelope,point)) return 'submit';
-    if (contains(u.phoneRect,point)) return 'phone';
-    if (contains(u.suitcase,point)) return 'case';
+    if(phone)return u.phoneRows.find(r=>contains(r,point))?.id ?? (contains(u.phoneClose,point)?'close':'');
+    if(data.stage==='promotion')return 'fast';
+    if(data.stage==='published')return age>=printContinueMs?'continue-print':'';
+    if(['writing','stories'].includes(data.stage))return '';
+    if(contains(u.badge,point))return 'file';
+    if(contains(u.phoneRect,point))return 'phone';
+    if(data.stage==='ready' && contains(u.envelope,point))return 'submit';
+    if(data.stage==='none' && contains(u.suitcase,point))return 'case';
     return '';
+  }
+  function finishPrint(){
+    profile.finishPrint();age=0;pressed='';if(profile.data.stage==='stories')stories();
+  }
+  function promoteTime(next       ) {
+    const before=age;
+    age=before<4010 && next>4010?4010:next;
+    if(before<1490 && age>=1490)sound('drop');
+    if(before<4010 && age>=4010){sound('latch');sound('promotion');}
   }
   function input(kind      ,point      ,h       ) {
     const u=layout(h);
-    if (kind==='cancel') {drag=null;pressed='';return;}
-    if (kind==='down') {
+    if(kind==='cancel'){pressed='';drag=null;return;}
+    if(kind==='down'){
       pressed=target(point,h);
-      if (phone || pressed || !['collect','ready'].includes(data.stage)) return;
-      const photo=u.wall.find(r=>contains(r,point)), souvenir=u.shelf.find(r=>contains(r,point));
-      if (photo && data.stage==='collect') drag={id:photo.id,kind:'photo',point};
-      else if (souvenir) drag={id:souvenir.id,kind:'souvenir',point};
+      if(pressed || phone || data.stage!=='collect')return;
+      const source=data.subject?u.wall.find(r=>!data.selected.includes(r.id) && contains(r,point)):u.shelf.find(r=>contains(r,point));
+      if(source)drag={id:source.id,point};
     }
-    if (drag) drag.point=point;
-    if (kind!=='up') return;
-    if (drag) {
-      if (contains(u.manuscript,point) && profile.clip(drag.id,drag.kind,drag.kind==='photo'?game().photos ?? []:game().claimedUnique)) {
-        sound(data.stage==='writing'?'pen':'drop'); age=0;
-      }
-      drag=null; return;
+    if(drag)drag.point=point;
+    if(kind!=='up')return;
+    if(drag){
+      const to=contains(u.manuscript,point)?'manuscript':contains(u.pouch,point)?'pouch':null;
+      if(to && profile.clip(drag.id,to,task())){age=0;sound(profile.data.stage==='writing'?'pen':'drop');}
+      drag=null;return;
     }
-    if (pressed!==target(point,h)) return;
-    if (phone) {phone=false; if (pressed!=='close') replay(pressed); return;}
-    if (pressed==='phone') phone=true;
-    if (pressed==='case') depart();
-    if (pressed==='submit') {profile.advance('ready'); age=0; sound('finish');}
+    if(!pressed || pressed!==target(point,h)) return;
+    const action=pressed;pressed='';
+    if(phone){phone=false;if(action!=='close')replay(action);return;}
+    if(action==='phone')phone=true;
+    if(action==='file')file();
+    if(action==='case')depart();
+    if(action==='submit'){profile.submit(task());age=0;sound('finish');}
+    if(action==='continue-print')finishPrint();
+    if(action==='fast'){
+      const beat=promotionBeat(age);
+      if(beat<4)promoteTime(promotionBeats[beat+1]);
+      else if(age>=promotionBeats[4]+1000){profile.finishPromotion();stories();}
+    }
   }
   function tick(ms       ) {
-    if (phone || (data.stage!=='writing' && data.stage!=='published' &&
-        !(data.stage==='promoted' && !data.seen.includes('ferry-evening')))) return false;
-    age+=Math.max(0,ms);
-    if (data.stage==='writing' && age>=1250) {profile.advance('writing');age=0;}
-    if (data.stage==='published' && age>=1450) {profile.advance('published');age=0;sound('latch');}
-    if (data.stage==='promoted' && age>=2100 && !data.seen.includes('ferry-evening')) evening();
+    if(phone)return false;
+    const step=Math.max(0,ms);
+    if(data.stage==='stories'){stories();return true;}
+    if(data.stage==='promotion'){promoteTime(Math.min(age+step,90000));return true;}
+    if(data.stage!=='published' && data.stage!=='writing')return false;
+    age+=step;
+    if(data.stage==='writing' && age>=1250){profile.written();age=0;}
+    if(data.stage==='published' && age>=printMs)finishPrint();
     return true;
   }
-  function draw(c                         ,h       ,pictures         ) {
-    const u=layout(h);
-    function img(id       ,r     ,contain=true) {
-      const asset=pictures[id]                    ;
-      const k=Math.min(r.w/asset.width,r.h/asset.height);
-      const w=contain?asset.width*k:r.w, height=contain?asset.height*k:r.h;
-      c.drawImage(asset,r.x+(r.w-w)/2,r.y+r.h-height,w,height);
+  function draw(c                         ,h       ,p         ) {
+    const u=layout(h),i=data.issue,current=issues[i],a=task(),active=data.stage!=='none';
+    const img=(id       ,r     ,stretch=false)=>art(c,p,id,r,stretch);
+    img('bg-qingwan-room',{x:0,y:0,w:390,h},true);
+    for(const r of u.wall)if((!active || !data.selected.includes(r.id)) && drag?.id!==r.id)img(r.id,r);
+    for(const r of u.shelf)if((!active || !data.subject) && drag?.id!==r.id)img(r.id,r);
+    img('pot-'+potStage(game().cleared,data.archive.length===4),u.pot);
+    if(data.seen.includes('ferry-home'))img('room-cat',u.cat);
+    // The appointment belongs to the foreground ceremony until it ends.
+    const deskJob=data.stage==='promotion' && current.promotion
+      ? ranks[ranks.findIndex(rank=>rank.id===current.promotion)-1].id : data.job;
+    const b=u.badge;
+    c.save();c.translate(b.x+b.w*.51,b.y+b.h*.55);
+    c.transform(1,-.13,.19,.74,0,0);
+    const shadow=c.createRadialGradient(1,0,0,1,0,b.w*.46);
+    shadow.addColorStop(0,'rgba(64,34,14,.45)');shadow.addColorStop(1,'rgba(64,34,14,0)');
+    c.save();c.scale(1,.52);c.fillStyle=shadow;c.fillRect(-b.w/2,-b.w/2,b.w,b.w);c.restore();
+    img(badgeArt(deskJob),{x:-b.w*.5,y:-b.h*.5,w:b.w,h:b.h});
+    if(data.unread && data.stage!=='promotion')redDot(c,b.w*.32,-b.h*.3);
+    c.restore();
+    const bag=data.seen.includes('office-1');
+    if(bag){
+      if(active && data.selected.length)img(data.selected.at(-1) ,{...u.pouch,y:u.pouch.y-7});
+      img('photo-pouch',u.pouch);
+      if(active && data.selected.length)label(c,'已收 '+data.selected.length+' 张',u.pouch.x+u.pouch.w/2,u.pouch.y+u.pouch.h+3,11,'#4c372a','center',true);
     }
-    img('bg-qingwan-room',{x:0,y:0,w:390,h},false);
-    for (const photo of u.wall) {
-      img(photo.id,photo);
-      c.fillStyle='#946438'; c.fillRect(photo.x+photo.w*.45,photo.y+1,3,7);
-    }
-    for (const gift of u.shelf) img(gift.id,gift);
-    img('pot-'+potStage(game().cleared,published()),u.pot);
-    if (data.seen.includes('ferry-home')) img('room-cat',u.cat);
-    const showBadge=(r     ) => {
-      img('badge-'+data.job,r,false);
-      label(c,jobs.find(j=>j.id===data.job) .name,r.x+r.w/2,r.y+r.h*.71,r.w*.17,'#554134','center',true);
-    };
-    showBadge(u.badge);
     const sheet=u.manuscript;
-    if (data.stage!=='none') {
-      const draft=['collect','writing'].includes(data.stage);
-      img(draft?'room-manuscript-paper':'room-travelogue-page',sheet,false);
-      const slotW=sheet.w*(draft ? .205 : .18),slotH=sheet.h*(draft ? .30 : .24);
-      for (let i=0;i<3;i++) {
-        const r={x:sheet.x+sheet.w*(.13+i*.266),y:sheet.y+sheet.h*.34,w:slotW,h:slotH};
-        if (data.selected[i]) img(data.selected[i],r);
-        else {c.strokeStyle='#aa855e';c.setLineDash([3,3]);c.strokeRect(r.x,r.y,r.w,r.h);c.setLineDash([]);}
+    if(active){
+      const writing=['writing','ready','published'].includes(data.stage);
+      if(writing){
+        const pen=writtenSheet(c,p,sheet,a.section.souvenir,data.stage==='writing'?clamp(age/1180,0,1):1);
+        if(data.stage==='writing'){
+          c.save();c.translate(pen.x,pen.y);c.rotate(.58);
+          panel(c,-2,-27,4,23,2,'#293e41');c.fillStyle='#b58237';c.beginPath();c.moveTo(-2,-5);c.lineTo(2,-5);c.lineTo(0,1);c.fill();c.restore();
+        }
+      }else{
+        img('room-manuscript-paper',sheet,true);
+        if(data.subject)img(a.section.souvenir,{x:sheet.x+13,y:sheet.y+sheet.h*.31,w:44,h:sheet.h*.47});
       }
-      if (data.stage==='writing') {
-        c.strokeStyle='#494a40'; c.lineWidth=1.2;
-        for (let i=0;i<3;i++) {const w=clamp(age/310-i,0,1)*sheet.w*.61;
-          c.beginPath();c.moveTo(sheet.x+18,sheet.y+sheet.h*.72+i*5);c.lineTo(sheet.x+18+w,sheet.y+sheet.h*.72+i*5);c.stroke();}
-      }
-      if (!draft) label(c,copy.title,sheet.x+sheet.w/2,sheet.y+sheet.h*.16,15,'#52432f','center',true);
-      data.extras.forEach((id,i)=>img(id,{x:sheet.x+sheet.w*(.11+i*.16),y:sheet.y+sheet.h*.72,w:21,h:22}));
-      if (data.extras.length) label(c,copy.bonusMark+' +'+data.extras.length,sheet.x+sheet.w*.5,
-        sheet.y+sheet.h*.91,11,'#805233','center',true);
-      if (published()) {
-        c.save(); c.translate(sheet.x+sheet.w*.67,sheet.y+sheet.h*.76);c.rotate(-.13);
-        c.strokeStyle='#ab4937';c.lineWidth=2;c.strokeRect(-24,-11,48,22);
-        label(c,copy.published,0,0,14,'#ab4937','center',true);c.restore();
-      }
-      if (data.stage==='ready') {
-        const r=u.envelope;
-        panel(c,r.x,r.y,r.w,r.h,3,'#c4955d'); c.strokeStyle='#906944';
-        c.beginPath();c.moveTo(r.x,r.y);c.lineTo(r.x+r.w*.5,r.y+r.h*.55);c.lineTo(r.x+r.w,r.y);c.stroke();
-        label(c,copy.submit,r.x+r.w*.5,r.y+r.h*.73,15,'#573721','center',true);
+      label(c,current.title,sheet.x+sheet.w/2,sheet.y+sheet.h*.23,14,'#493625','center',true);
+      if(i===0)data.selected.forEach((id,j)=>img(id,{x:sheet.x+58+j*20,y:sheet.y+20,w:25,h:36}));
+      if(data.stage==='ready'){
+        const r=u.envelope;mailEnvelope(c,r);
+        label(c,'交稿',r.x+r.w*.5,r.y+r.h*.78,12,'#633f2a','center',true);
       }
     }
-    const tip=data.stage==='collect'?((game().photos?.length ?? 0)<3?copy.missing:copy.collect):
-      data.stage==='writing'?copy.writing:data.stage==='ready'?copy.ready:!data.leftRoom?copy.first:'';
-    if (tip) paper(c,{x:76,y:h*.74,w:238,h:32},tip);
-    if (data.stage==='collect' && game().claimedUnique.length) paper(c,{x:130,y:h*.74+35,w:170,h:23},copy.bonus);
-    if (data.stage==='promoted' && age<2100 && !data.seen.includes('ferry-evening')) {
-      const y=h*.39-10*Math.sin(Math.PI*clamp(age/950,0,1));
-      showBadge({x:147,y,w:96,h:136}); paper(c,{x:111,y:y+141,w:168,h:29},copy.promotion);
-    }
-    if (drag) img(drag.id,{x:drag.point.x-24,y:drag.point.y-55,w:48,h:56});
-    if (phone) {
-      panel(c,71,h*.18,248,h*.56,18,'#443c36'); panel(c,78,h*.195,234,h*.526,12,'#c8c7ae');
-      label(c,copy.phone,195,h*.245,19,'#3d4e48','center',true);
-      for (const r of u.phoneRows) label(c,copy.stories[r.id                             ],195,r.y+r.h/2,16,'#384941','center');
+    const tip=data.stage==='collect'?(data.subject?'把本段照片拖进'+(i?'「小满收」照片袋':'稿纸'):'把'+a.section.souvenirName+'拖到稿纸上'):
+      data.stage==='writing'?'钢笔正写下这件纪念品的故事…':data.stage==='ready'?'点桌上的信封，寄出第 '+(i+1)+' 期':
+      data.stage==='none'?(data.archive.length===4?'晴湾四期已齐 · 工牌里收藏着往期刊物':'点旅行箱，去下一段路采风'):'';
+    if(tip)paper(c,{x:56,y:h*.726,w:278,h:32},tip);
+    if(drag)img(drag.id,{x:drag.point.x-30,y:drag.point.y-49,w:60,h:56});
+    if(phone){
+      panel(c,48,h*.09,294,h*.78,17,'#493d36');panel(c,56,h*.104,278,h*.752,12,'#dfdfca');
+      label(c,copy.phone,195,h*.142,19,'#374b42','center',true);
+      for(const r of u.phoneRows)label(c,copy.stories[r.id                             ],195,r.y+r.h/2,15,'#513d2e','center',true);
       paper(c,u.phoneClose,copy.close);
     }
+    if(data.stage==='published' || data.stage==='promotion')settlement(c,h,p,i,data.archive[i],age,data.stage==='promotion');
   }
-  return {layout,draw,input,tick,reset(){age=0;drag=null;phone=false;pressed='';}};
+  return {layout,input,draw,tick,get age(){return age;},get phone(){return phone;},reset(){pressed='';drag=null;age=0;phone=false;}};
 }

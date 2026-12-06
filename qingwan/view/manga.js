@@ -18,8 +18,8 @@ function sheet(c    , h       , page                            , picture       
   const w=image.width*scale, height=image.height*scale;
   c.translate((390-w)/2,(room-height)/2);
   c.drawImage(image,0,0,w,height);
-  c.fillStyle='rgba(248,240,226,0.94)';
   for (const p of page.panels.slice(revealed)) {
+    c.fillStyle=p.opaque?pagePaper:'rgba(248,240,226,0.94)';
     if (p.polygon) {
       c.beginPath();
       p.polygon.forEach(([x,y],i)=>{ if (i===0) c.moveTo(x*w,y*height); else c.lineTo(x*w,y*height); });
@@ -38,7 +38,7 @@ export function drawManga(c    ,h       ,reader            ) {
   if (picture) sheet(c,h,story.pages[index],picture,revealed,from ? direction*390*(1-travel) : 0);
   if (!picture && (!from || reader.failed || reader.elapsed>200)) {
     panel(c,87,h/2-20,216,40,6,pagePaper);
-    label(c,reader.failed?'这页没打开 · 轻点重试':'正在打开漫画…',195,h/2,15,'#4f4133','center');
+    label(c,story.pending?'本篇漫画待入库 · 轻点继续':reader.failed?'这页没打开 · 轻点重试':'正在打开漫画…',195,h/2,15,'#4f4133','center');
   } else if (!from && index===0 && revealed===1) {
     label(c,'轻点读下一格 · 左滑回上一页',14,h-controlBar/2,13,'#665440');
   }
