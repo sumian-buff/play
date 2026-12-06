@@ -70,6 +70,54 @@ export function fits(map      , shape           , x        , y        ) {
   });
 }
 
+export function nearestFit(map      , shape           , point       , radius        )               {
+  const { x, y } = point;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(radius) || radius < 0) return null;
+  const limit = radius ** 2;
+  const distance = (left        , top        ) => (left - x) ** 2 + (top - y) ** 2;
+  const rounded = { x: Math.round(x) || 0, y: Math.round(y) || 0 };
+  if (distance(rounded.x, rounded.y) <= limit && fits(map, shape, rounded.x, rounded.y)) return rounded;
+  const endX = Math.min(map[0].length - shape.w, Math.floor(x + radius));
+  const endY = Math.min(map.length - shape.h, Math.floor(y + radius));
+  const candidates                                   = [];
+  for (let top = Math.max(0, Math.ceil(y - radius)); top <= endY; top++) {
+    for (let left = Math.max(0, Math.ceil(x - radius)); left <= endX; left++) {
+      const d = distance(left, top);
+      if (d <= limit) candidates.push({ x: left, y: top, distance: d });
+    }
+  }
+  candidates.sort((a, b) => a.distance - b.distance);
+  for (const {x, y} of candidates) if (fits(map, shape, x, y)) return {x, y};
+  return null;
+}
+
+export function conflicts(map      , shape           , {x, y}       )         {
+  const blocked         = [];
+  for (const [dy, start, length] of shape.spans) {
+    const end = start + length;
+    let run = start;
+    while (run < end) {
+      if (inside(map, x + run, y + dy)) { run++; continue; }
+      let next = run + 1;
+      while (next < end && !inside(map, x + next, y + dy)) next++;
+      blocked.push([dy, run, next - run]);
+      run = next;
+    }
+  }
+  // The imported PNG frame must also stay within the box bounds, including its clear margin.
+  if (!blocked.length && !fits(map, shape, x, y)) {
+    for (let dy = 0; dy < shape.h; dy++) {
+      if (y + dy < 0 || y + dy >= map.length) blocked.push([dy, 0, shape.w]);
+      else {
+        if (x < 0) blocked.push([dy, 0, Math.min(-x, shape.w)]);
+        const right = Math.max(0, map[0].length - x);
+        if (right < shape.w) blocked.push([dy, right, shape.w - right]);
+      }
+    }
+  }
+  return blocked;
+}
+
 /** Subtract only occupied spans; overlapping fittings at the rim are harmless. */
 export function freeMap(shell      , occupied                   )           {
   checkRows(shell);
@@ -85,12 +133,16 @@ export function freeMap(shell      , occupied                   )           {
   return rows;
 }
 
-/** Pass the free space with the moving piece lifted out. */
-export function turnInPlace(map      , mask      , pose      )              {
-  const before = footprint(mask, pose.turn);
+export function turnedPose(before           , pose      )       {
   const shift = Math.trunc((before.w - before.h) / 2);
-  const next = { x: pose.x + shift, y: pose.y - shift, turn: (pose.turn + 1) % 4 };
-  return fits(map, footprint(mask, next.turn), next.x, next.y) ? next : null;
+  return { x: pose.x + shift, y: pose.y - shift, turn: (pose.turn + 1) % 4 };
+}
+
+/** Pass the free space with the moving piece lifted out. */
+export function turnInPlace(map      , mask      , pose      , radius = 0)              {
+  const next = turnedPose(footprint(mask, pose.turn), pose);
+  const dest = nearestFit(map, footprint(mask, next.turn), next, radius);
+  return dest && { ...dest, turn: next.turn };
 }
 
                               

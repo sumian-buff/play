@@ -27,22 +27,28 @@ export function paper(c    ,r     ,title       ) {
   c.fillStyle='#957555'; c.fillRect(-r.w/2+4,-r.h/2+5,3,3);
   label(c,title,1,0,14,'#523d2d','center',true); c.restore();
 }
-export const radioRect={x:252,y:14,w:50,h:43};
-export const phoneRect={x:202,y:10,w:48,h:78};
 export const skipRect={x:312,y:14,w:67,h:40};
-export function radio(c    ,muted        ) {
-  const {x,y,w,h}=radioRect;
-  c.save(); c.translate(x,y);
-  c.strokeStyle='#cfab70'; c.lineWidth=2; c.beginPath(); c.moveTo(10,9); c.lineTo(32,0); c.stroke();
-  panel(c,1,8,w-2,h-9,5,'#64452f'); panel(c,4,11,w-8,h-16,3,'#c1a780');
-  c.fillStyle='#584b3c';
-  for (let i=0;i<4;i++) c.fillRect(8,15+i*4,12,1.5);
-  label(c,muted?'静音':'有声',33,24,10,'#392a21','center'); c.restore();
+export function speakerRect(scale       ) {
+  const size = Math.max(44,44/scale);
+  return {x:282-size/2,y:Math.max(0,35-size/2),w:size,h:size};
 }
-export function replayPhone(c    ) {
-  const {x,y,w}=phoneRect;
-  c.save(); c.translate(x+w/2,y+34); c.rotate(.08);
-  panel(c,-18,-27,36,54,5,'#352f2d'); panel(c,-15,-22,30,40,3,'#5b827b');
-  label(c,'▷',0,-1,20,'#f7e6b7','center'); c.restore();
-  paper(c,{x,y:y+55,w,h:19},'序章');
+export function drawSpeaker(c    ,r     ,muted        ) {
+  c.save(); c.translate(r.x+r.w/2,r.y+r.h/2); c.rotate(-.07);
+  c.lineCap='round'; c.lineJoin='round';
+  c.beginPath(); c.ellipse(0,1,17,16,0,0,Math.PI*2);
+  c.fillStyle='#604633'; c.fill();
+  c.strokeStyle='#d5af78'; c.lineWidth=1.2; c.stroke();
+  c.beginPath(); c.moveTo(-10,-4); c.lineTo(-6,-4); c.lineTo(0,-9);
+  c.lineTo(0,9); c.lineTo(-6,4); c.lineTo(-10,4); c.closePath();
+  c.fillStyle='#fae2b0'; c.fill();
+  if (muted) {
+    c.beginPath(); c.moveTo(-10,10); c.lineTo(10,-10);
+    c.lineWidth=4.5; c.strokeStyle='#604633'; c.stroke();
+    c.lineWidth=2; c.strokeStyle='#fae2b0'; c.stroke();
+  } else {
+    c.beginPath(); c.moveTo(4,-4); c.quadraticCurveTo(9,0,4,4);
+    c.moveTo(8,-7); c.quadraticCurveTo(15,0,8,7);
+    c.strokeStyle='#fae2b0'; c.lineWidth=1.6; c.stroke();
+  }
+  c.restore();
 }

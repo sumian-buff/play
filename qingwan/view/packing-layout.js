@@ -59,15 +59,16 @@ export function packingLayout(content                , game      , height       
   const parcels = game.pieces.filter(p => p.place === 'post').map((p, i) => ({
     id: p.id, x: inner.x + i % 3 * 113, y: inner.y + Math.floor(i / 3) * 33, w: 110, h: 32
   }));
-  const zip = { x: 13, y: height - 56, w: 213, h: 46 };
+  const zip = { x: 11, y: height - 56, w: 368, h: 51 };
   const cardWidth = Math.min(320,(bag.h-43)*352/156);
   const album = {x:(390-cardWidth)/2,y:bag.y+(bag.h-cardWidth*156/352)/2,w:cardWidth,h:cardWidth*156/352};
   const prevPage={x:bag.x,y:bag.y+bag.h*.32,w:32,h:bag.h*.36};
   const nextPage={...prevPage,x:bag.x+bag.w-32};
   return { prevPage,nextPage,bag, inner, board, frame, tiles, parcels, bagCell, maxScroll, bagScroll, zip, album,
-    track: { start: zip.x + 25, end: zip.x + zip.w - 24, y: zip.y + 31, teeth: 24 },
+    track: { start: zip.x + 29, end: zip.x + zip.w - 29, y: zip.y + 32, teeth: 24 },
     post: { x: 310, y: 7, w: 66, h: 88 }, card: { x: 12, y: 9, w: 187, h: 83 },
-    tool: { x: 232, y: height - 55, w: 147, h: 44 } };
+    assist: { x: 203, y: 10, w: 51, h: 77 }, clock: { x: 262, y: 72, w: 38, h: 38 },
+    tool: { x: 258, y: bag.y - 46, w: 119, h: 33 } };
 }
                                                              
 

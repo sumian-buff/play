@@ -15,7 +15,7 @@ import { createRoom } from '../view/home.js';
                                                        
                                                       
 import { drawStory } from '../view/story-draw.js';
-import { phoneRect, radioRect, skipRect, radio, replayPhone } from '../view/story-art.js';
+import { drawSpeaker, skipRect, speakerRect } from '../view/story-art.js';
 import { draw, caseRect } from '../view/suitcase.js';
 import { drawMusicCredits, drawMusicTag, musicTagRect } from '../view/music-credits.js';
 import { drawPacking } from '../view/packing-draw.js';
@@ -46,8 +46,18 @@ export function mount(canvas         , host      , announce                     
   let state          = { phase:'station' }, play                     = null, hidden = false;
   let creditsOpen=false;
   let active                = null, lastGame              = null, lastScroll = -1, lastEffect = false;
-  let lastHint                = null;
+  let lastHint                = null, lastClock = '';
   let view = host.size(), area = transform(view);
+  const caseImages = new Map                                   ();
+  let titleArt                                                             ;
+  function caseImage(path       ) {
+    if (path!=='shared/case.png' && path!=='shared/lid.png') return host.image(path);
+    const loaded = caseImages.get(path);
+    if (loaded) return loaded;
+    const pending = host.image(path).catch(error => {caseImages.delete(path); throw error;});
+    caseImages.set(path,pending);
+    return pending;
+  }
   const prefix='suitcase/'+firstCity+'/';
   const slots                          =[null,null];
   try { slots[0]=host.get(prefix+0); slots[1]=host.get(prefix+1); } catch { /* Volatile storage. */ }
@@ -110,13 +120,12 @@ export function mount(canvas         , host      , announce                     
     ctx .beginPath(); ctx .rect(0,0,390,area.height); ctx .clip();
     if (player) drawStory(ctx ,area.height,player,storyPicture(player));
     else if (play && profile.data.inRoom) room.draw(ctx ,area.height,play.content.pictures);
-    else if (state.phase==='city' && play) {
-      drawPacking(ctx ,play); replayPhone(ctx );
-    } else {
-      draw(ctx ,area.height,state);
+    else if (state.phase==='city' && play) drawPacking(ctx ,play);
+    else {
+      draw(ctx ,area.height,state,titleArt?.[0],titleArt?.[1]);
       if (state.phase==='station') drawMusicTag(ctx ,area.height);
     }
-    radio(ctx ,profile.data.muted);
+    drawSpeaker(ctx ,speakerRect(area.scale),profile.data.muted);
     if (creditsOpen) drawMusicCredits(ctx ,area.height);
     ctx .restore();
   }
@@ -170,17 +179,19 @@ export function mount(canvas         , host      , announce                     
     play.tick();
     if (play.app.closed!==null && play.app.time-play.app.closed>=2600 && milestone()) { schedule(); return; }
     const a = play.app;
-    const effect = Boolean(play.lesson() || a.gesture || a.cooked || a.landing || a.speed || a.note || a.ad || a.zipBack ||
+    const face = play.clock(), clock = face.phase + face.second;
+    const effect = Boolean(play.lesson() || a.gesture || a.cooked || a.landing || a.glide || a.speed || a.note || a.ad || a.zipBack ||
+      (a.game.phase==='packing' && face.phase==='urgent') ||
       (a.closed !== null && a.time-a.closed<1850) || (a.strapped !== null && a.time-a.strapped<350));
-    if (effect || lastEffect || a.game!==lastGame || a.scroll!==lastScroll || a.hint!==lastHint) paint();
-    lastGame = a.game; lastScroll = a.scroll; lastEffect = effect; lastHint = a.hint;
+    if (effect || lastEffect || a.game!==lastGame || a.scroll!==lastScroll || a.hint!==lastHint || clock!==lastClock) paint();
+    lastGame = a.game; lastScroll = a.scroll; lastEffect = effect; lastHint = a.hint; lastClock = clock;
     schedule();
   }
   const enter = startEntrance(async id => {
     await host.download(id);
     const city = readCity(await host.json('cities/'+id+'/city.json'),id);
     await Promise.all(['home',...city.sections.filter(s=>s.art!=='market').map(s=>s.art)].map(name=>host.download(name)));
-    const content=await loadPacking(city,host);
+    const content=await loadPacking(city,{json:host.json,image:caseImage});
     play = createPlay(content,{...host, profile, home:showRoom, sound:audio.sound, save(game) {
       const update = prepareSave(slots,game);
       if (update) {
@@ -188,13 +199,13 @@ export function mount(canvas         , host      , announce                     
         try { host.set(prefix+update.index,update.value); } catch { /* Keep the live session playable. */ }
       }
     }},host.now,restored);
-    play.app.height = area.height;
+    play.app.height = area.height; play.app.scale = area.scale;
     if (hidden) play.pause(true);
     return city;
   }, next => {
     state=next;
     if (next.phase==='city') {
-      void loadAudio('music');
+      void loadAudio('music'); void loadAudio('music2');
       const queue=due();
       if (queue.length) startStories(queue,queue.some(s=>typeof s.at==='number')?showRoom:undefined);
       else if (profile.data.inRoom || play .app.game.phase==='home') showRoom();
@@ -209,11 +220,10 @@ export function mount(canvas         , host      , announce                     
     const pos={x,y};
     if (creditsOpen) return 'close-credits';
     if (state.phase==='station' && contains(musicTagRect(area.height),pos)) return 'open-credits';
-    if (contains(radioRect,pos)) return 'radio';
+    if (contains(speakerRect(area.scale),pos)) return 'speaker';
     if (player) return contains(skipRect,pos)?'skip':'film';
     if (state.phase!=='city') return contains(caseRect(area.height),pos)?'case':'outside';
     if (profile.data.inRoom) return 'room';
-    if (contains(phoneRect,pos)) return 'replay';
     return 'packing';
   }
   function touch(kind      ,id       ,x       ,y       ) {
@@ -236,9 +246,8 @@ export function mount(canvas         , host      , announce                     
     switch (owner) {
       case 'open-credits': creditsOpen=true; break;
       case 'close-credits': creditsOpen=false; break;
-      case 'radio': profile.toggleMute(); audio.mute(profile.data.muted); break;
+      case 'speaker': profile.toggleMute(); audio.mute(profile.data.muted); break;
       case 'case': void enter(); break;
-      case 'replay': startStories([stories[0]]); break;
       case 'skip': if (player===pressed) player?.skip(); break;
       case 'film': if (player===pressed && player?.index===shot) player.next(); break;
     }
@@ -253,7 +262,7 @@ export function mount(canvas         , host      , announce                     
   function resize() {
     active = null; room.input('cancel',{x:0,y:0},area.height); play?.input('cancel',0,0);
     view = host.size(); area = transform(view);
-    if (play) play.app.height = area.height;
+    if (play) { play.app.height = area.height; play.app.scale = area.scale; }
     paint();
   }
   function visibility(hide         ) {
@@ -264,7 +273,8 @@ export function mount(canvas         , host      , announce                     
   }
   // The replay observes the normal game. All points are in the shared 390-unit layout.
   function snapshot() {
-    const base={...visibleState(),area,muted:profile.data.muted,radio:radioRect,case:caseRect(area.height),musicTag:musicTagRect(area.height)};
+    const base={...visibleState(),area,muted:profile.data.muted,speaker:speakerRect(area.scale),case:caseRect(area.height),
+      titleReady:!!titleArt,musicTag:musicTagRect(area.height)};
     if (player) return {...base,story:player.story.id,shot:player.index+1,elapsed:player.elapsed,
       phone:player.story.shots[player.index].phone?.page,skip:skipRect};
     if (!play) return base;
@@ -276,14 +286,20 @@ export function mount(canvas         , host      , announce                     
       const a = grip(shape(content.masks[goal.type],goal.turn));
       return {...goal, touch:{x:u.board.x+(goal.x+a.x)*u.board.cell,y:u.board.y+(goal.y+a.y)*u.board.cell+lift}};
     });
-    return { ...base, tutorial:play.lesson(), album:app.album,page:app.page, replay:phoneRect, ui:u, goals, level:level.id, scrolling:app.speed!==0, cleared:app.game.cleared,
+    return { ...base, tutorial:play.lesson(), album:app.album,page:app.page, ui:u, goals, level:level.id, scrolling:app.speed!==0, cleared:app.game.cleared,
       ending:play.ending(), claimedUnique:app.game.claimedUnique, pieces:app.game.pieces.map(p => ({
       id:p.id,type:p.type,place:p.place,pose:p.pose,paper:p.paper,turn:orientation(p)
     })), gesture:app.gesture?.mode, held:app.gesture?.id, preview:app.preview, received:app.received,
       cooked:app.cooked && {id:app.cooked.id,age:app.time-app.cooked.at}, strapped:app.strapped!==null,
       strapAge:app.strapped===null ? null : app.time-app.strapped, closeAge:app.closed===null ? null : app.time-app.closed,
-      stamped:app.stamped, zip:play.zipProgress(), stars:app.game.lastCompletedBox?.stars, gamePhase:app.game.phase };
+      stamped:app.stamped, zip:play.zipProgress(), lid:play.lidProgress(), clock:play.clock(), offered:app.offered, ad:app.ad,
+      stars:app.game.lastCompletedBox?.stars, gamePhase:app.game.phase };
   }
+  paint();
+  void Promise.all([caseImage('shared/case.png'),caseImage('shared/lid.png')]).then(images => {
+    titleArt=images;
+    if (!hidden && state.phase!=='city') paint();
+  },() => {});
   void loadAudio('audio');
   schedule();
   return { activate,touch,resize,visibility,snapshot };

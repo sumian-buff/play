@@ -51,7 +51,7 @@ export function packAction(rules       , game      , action        ) {
     case 'turn': {
       if (p.place === 'post') return false;
       if (p.pose) {
-        const pose = turnInPlace(spaceFor(rules, game, p), rules.items[p.type].rows, p.pose);
+        const pose = turnInPlace(spaceFor(rules, game, p), rules.items[p.type].rows, p.pose, action[2]);
         if (!pose) return false;
         p.pose = pose;
       } else p.bagTurn = ((p.bagTurn ?? 0) + 1) % 4;
