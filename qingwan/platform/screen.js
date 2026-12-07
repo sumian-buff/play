@@ -19,6 +19,7 @@ import { createPersonnel, redDot } from '../view/personnel.js';
 import { promotionBeat } from '../view/publication.js';
 import { panel, label } from '../view/story-art.js';
 import { createRoom } from '../view/home.js';
+import { roomArt } from '../data/room-art.js';
                                                        
                                                       
 import { drawStory } from '../view/story-draw.js';
@@ -148,11 +149,14 @@ export function mount(canvas         , host      , announce                     
     home:showRoom,file:()=>openFile(),paused:()=>hidden
   });
   const room=createRoom(profile,()=>play .app.game,task,audio.sound,journey.depart,replay,afterPrint,()=>openFile(0),()=>journey.status);
+  const prepareRoomArt=roomArt(host,host.download);
   function showRoom() {
     const p=play ,original=p.app.game,game=receiveSubject(original,task());
     if(game!==original){p.app.game=game;saveBox(game);}
     profile.enterRoom(game.phase==='sealed'?game.run:profile.data.returns[game.city] ?? 0,task());
-    room.reset();p.pause(true);sceneMusic();announce?.(visibleState());
+    room.reset(p.content.city.sections);
+    void prepareRoomArt(profile,p.content.pictures,()=>{if(play===p){room.artReady();if(profile.data.inRoom)paint();}});
+    p.pause(true);sceneMusic();announce?.(visibleState());
   }
   const visibleState=()             => player ? {phase:'story',id:player.story.id,shot:player.index+1,
     panel:player.kind==='manga'?player.revealed:undefined} : play && profile.data.inRoom ? {phase:'home'} : {...state,creditsOpen};
@@ -260,6 +264,7 @@ export function mount(canvas         , host      , announce                     
     saveBox=slot.write;
     play = createPlay(content,{...host, profile, home:showRoom, sound:audio.sound, save(game) {
       profile.observe(assignment(content,game,profile.current()));
+      profile.updateGarden(game,content.city.sections);
       saveBox(game);
     }},host.now,slot.restored);
     play.app.height = area.height; play.app.scale = area.scale;

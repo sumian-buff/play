@@ -1,4 +1,5 @@
 import { issueLabel } from '../travel/routes.js';
+import { furnishingLine } from '../core/room.js';
 import { issues, ranks, rankName, badgeArt } from '../core/editorial.js';
                                                     
                                                          
@@ -233,6 +234,7 @@ export function settlement(c                         ,h       ,p         ,index 
     glow(c,0,0,47,.85);
     art(c,p,'promotion-seal',{x:-45,y:-32,w:90,h:64});c.restore();
     paper(c,{x:67,y:cy+102,w:256,h:36},issue.reward );
-    label(c,t>=1000?'轻点前往编辑部':'晴湾杂志社 · 人事任命',195,h*.82,16,'#ffe3ad','center',true);
+    label(c,furnishingLine(rank),195,cy+163,16,'#ffdf9c','center',true);
+    label(c,t>=1000?'轻点前往编辑部':'晴湾杂志社 · 人事任命',195,Math.max(cy+195,h*.82),16,'#ffe3ad','center',true);
   }
 }
