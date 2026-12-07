@@ -16,7 +16,9 @@ export function mapLayout(p            ){
     })
   };
 }
-export function mapTarget(p            ,point      ){
+const nextCityLabel=(h       )=>({x:77,y:h-44,w:236,h:32});
+export function mapTarget(p            ,point      ,seasonComplete=false){
+  if(seasonComplete && contains(nextCityLabel(p.app.height),point))return;
   const u=mapLayout(p),game=p.app.game,next=nextLevel(p.content.rules,game);
   if(contains(u.file,point))return 'file';
   if(contains(u.home,point))return 'home';
@@ -24,7 +26,7 @@ export function mapTarget(p            ,point      ){
   if(stop)return stop.slots.find(r=>r.id===next)?.id ?? stop.slots.find(r=>game.cleared[r.id])?.id;
   return u.stops.flatMap(s=>s.slots).find(r=>(game.cleared[r.id] || r.id===next) && contains(r,point))?.id;
 }
-export function drawMap(c                         ,p            ){
+export function drawMap(c                         ,p            ,seasonComplete=false){
   const {city,pictures}=p.content,h=p.app.height,u=mapLayout(p),game=p.app.game;
   const next=nextLevel(p.content.rules,game);
   art(c,pictures,railRoute.map,{x:0,y:0,w:390,h},true);
@@ -39,11 +41,12 @@ export function drawMap(c                         ,p            ){
     panel(c,x+16,y-19,190,36,5,'rgba(244,229,198,.95)');
     label(c,s.name,x+28,y,20,'#4e4033','left',true);
     if(locked)label(c,s.locked?'暂未开放':'待解锁',x+195,y,14,'#756d5a','right',true);
-    slots.forEach((r,j)=>{
+    slots.forEach(r=>{
       const stars=game.cleared[r.id] ?? 0,enabled=stars>0 || r.id===next;
       panel(c,r.x+1,r.y+2,r.w-2,r.h-4,5,enabled?'#eed2a2':'#d9cfb7');
-      label(c,String(j+1),r.x+r.w/2,r.y+14,16,enabled?'#653e30':'#797667','center',true);
+      label(c,String(city.levels.indexOf(r.id)+1),r.x+r.w/2,r.y+14,16,enabled?'#653e30':'#797667','center',true);
       label(c,stars?'★'.repeat(stars):enabled?'出发':'锁',r.x+r.w/2,r.y+30,11,'#815b3c','center',true);
     });
   });
+  if(seasonComplete)paper(c,nextCityLabel(h),'下一座城 · 敬请期待');
 }

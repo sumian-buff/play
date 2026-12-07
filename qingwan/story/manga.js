@@ -1,4 +1,4 @@
-const locations = {"prologue":{"city":"qingwan","pack":"manga","at":"opening","pages":13,"first":1},"office-report":{"city":"qingwan","pack":"office","at":"arrival","pages":2,"first":1},"office-1":{"city":"qingwan","pack":"office","at":"issue","pages":1,"first":3},"office-2":{"city":"qingwan","pack":"office","at":"issue","pages":1,"first":4},"office-3":{"city":"qingwan","pack":"office","at":"issue","pages":1,"first":5},"office-4":{"city":"qingwan","pack":"office","at":"issue","pages":1,"first":6},"suzhou-departure":{"city":"suzhou","pack":"suzhou-manga","at":"departure","pages":2,"first":1}};
+const locations = {"prologue":{"city":"qingwan","pack":"manga","at":"opening","pages":13,"first":1},"office-report":{"city":"qingwan","pack":"office","at":"arrival","pages":2,"first":1},"office-1":{"city":"qingwan","pack":"office","at":"issue","pages":1,"first":3},"office-2":{"city":"qingwan","pack":"office","at":"issue","pages":1,"first":4},"office-3":{"city":"qingwan","pack":"office","at":"issue","pages":1,"first":5},"office-4":{"city":"qingwan","pack":"office","at":"issue","pages":1,"first":6},"suzhou-departure":{"city":"suzhou","pack":"suzhou-manga","at":"departure","pages":2,"first":1},"suzhou-office-5":{"city":"suzhou","pack":"suzhou-story","at":"issue","pages":1,"first":1},"suzhou-office-6":{"city":"suzhou","pack":"suzhou-story","at":"issue","pages":1,"first":2},"suzhou-office-7":{"city":"suzhou","pack":"suzhou-story","at":"issue","pages":1,"first":3},"suzhou-office-8":{"city":"suzhou","pack":"suzhou-story","at":"issue","pages":1,"first":4},"suzhou-finale":{"city":"suzhou","pack":"suzhou-story","at":"issue","pages":2,"first":1}};
 const audio = {"music":{"memories":"memories.mp3","trouble":"trouble.mp3","qingwan":"home.mp3","market":"market.mp3","lighthouse":"lighthouse.mp3","night-market":"night-market.mp3","ferry":"ferry.mp3","home":"home.mp3","writing":"writing.mp3"},"effects":{"drop":"drop.wav","latch":"latch.wav","finish":"finish.wav","clear":"clear.wav","promotion":"promotion.wav","star-1":"star-1.wav","star-2":"star-2.wav","star-3":"star-3.wav","cook":"cook.wav","rotate":"rotate.wav","zip":"zip.wav","buzz":"buzz.wav","message":"message.wav","shutter":"shutter.wav","heartbeat":"heartbeat.wav","crowd":"crowd.wav","applause":"applause.wav","wind":"wind.wav","pen":"pen.wav"}};
                                                 
                                                
@@ -39,7 +39,7 @@ export function readManga(data        )            {
 }
 
 export const turnMs = 380;
-export function createMangaPlayer(story           , output            , finish         , load                                          ) {
+export function createMangaPlayer(story           , output            , finish         , load                                          ,readThrough=false) {
   const cache = new Map                                   ();
   const read = story.pages.map(()=>0);
   let index=0, elapsed=0, turnAge=0, done=false, failed=false;
@@ -104,7 +104,7 @@ export function createMangaPlayer(story           , output            , finish  
     } else if (picture && !read[index]) land();
   }
   if (!story.pending) open(0);
-  return {kind:'manga'         ,story,next,back,skip,tick,
+  return {kind:'manga'         ,story,next,back,skip:readThrough?next:skip,tick,readThrough,
     get index(){return index;}, get revealed(){return read[index];}, get elapsed(){return elapsed;},
     get picture(){return picture;}, get from(){return from;}, get turn(){return turnAge/turnMs;}, get failed(){return failed;}};
 }

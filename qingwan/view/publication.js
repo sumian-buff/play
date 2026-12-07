@@ -40,14 +40,28 @@ export function writtenSheet(c                         ,p         ,r     ,souven
   return {x,y};
 }
 function letterLines(letters         ,width       ){
-  const limit=Math.max(1,Math.floor((width-34)/16));
-  return letters.flatMap(line=>('「'+line+'」').match(new RegExp('.{1,'+limit+'}','gu')) ?? []);
+  const space=width-24;
+  return letters.flatMap(letter=>{
+    const quote='「'+letter+'」';
+    if([...quote].length*15<=space)return [quote];
+    const rows         =[];
+    let row='';
+    // Keep an opening quote with the next character and closing marks with the previous one.
+    for(const group of quote.match(/[「『（《【]*.[\p{Pe}\p{Pf}，。！？、；：…]*/gu) ?? []){
+      if(row && [...row+group].length*16>space){rows.push(row);row='';}
+      row+=group;
+    }
+    return [...rows,row];
+  });
 }
 export const mailHeight=(letters         ,width       )=>40+letterLines(letters,width).length*24;
 export function readerMail(c                         ,p         ,r     ,letters         ,title       ) {
   art(c,p,'reader-postcard',r,true);
   label(c,title,r.x+18,r.y+17,15,'#824a36','left',true);
-  letterLines(letters,r.w).forEach((line,i)=>label(c,line,r.x+17,r.y+41+i*22,16,'#4f3828','left',true));
+  letterLines(letters,r.w).forEach((line,i)=>{
+    const size=Math.min(16,(r.w-24)/[...line].length);
+    label(c,line,r.x+12,r.y+41+i*22,size,'#4f3828','left',true);
+  });
 }
 // Allow dismissal after the final readership has been printed.
 export const printContinueMs=1600;
@@ -58,6 +72,14 @@ export function spread(c                         ,p         ,index       ,editio
   label(c,issues[index].title,39,61,15,'#523a2a','left',true);
   const solo=!edition.photos.length;
   const print=(key       )=>p[issues[index].city+'/'+key]?issues[index].city+'/'+key:key;
+  if(issues[index].archivePhoto){
+    edition.photos.forEach((id,i)=>{
+      const x=i===0?39:190;
+      art(c,p,print(id),{x,y:67,w:110,h:88});
+      label(c,i===0?'三十年前':'今天',x+55,169,15,'#654735','center',true);
+    });
+    c.restore();return;
+  }
   art(c,p,print(edition.souvenir),{x:35,y:72,w:116,h:98});
   // Small printed lines occupy the same text column in each issue.
   c.strokeStyle='rgba(131,97,57,.27)';c.lineWidth=.85;
@@ -132,14 +154,16 @@ function traceClimb(c                         ,points           ,fraction       
 function promotionStairs(c                         ,p         ,cy       ,level       ,elapsed       ){
   const climb=clamp((elapsed-125)/665,0,1),travel=climb*climb*(3-2*climb);
   const burst=clamp((elapsed-790)/450,0,1),flash=Math.sin(burst*Math.PI);
-  const sign=landings[level];
+  // The illustration has three brass plaques. Move the rank window up for the senior promotion.
+  const step=Math.min(level,landings.length-1),firstRank=level-step;
+  const sign=landings[step];
   c.save();c.translate(10,cy-132+(1-ease(elapsed/300))*72);
   art(c,p,'promotion-stairs',{x:0,y:0,w:370,h:278},true);
   // Hang the copper lock inside the distant arch.
   c.strokeStyle='#ad783b';c.lineWidth=1.6;c.beginPath();c.arc(334,23,6,Math.PI,2*Math.PI);c.stroke();
   panel(c,315,23,38,15,4,'#a66d32');panel(c,316,23,36,13,3,'#e2b670');
   label(c,ranks.at(-1) .name,334,30,12,'#64401f','center',true);
-  const orb=traceClimb(c,stairPaths[level-1],travel);
+  const orb=traceClimb(c,stairPaths[step-1],travel);
   c.lineCap='round';c.strokeStyle='rgba(244,181,68,.48)';c.lineWidth=7;c.stroke();
   c.strokeStyle='#ffe296';c.lineWidth=2.6;c.stroke();
   // The sweep is clipped to the wood face, with a second glint on its top edge.
@@ -151,10 +175,10 @@ function promotionStairs(c                         ,p         ,cy       ,level  
     glow(c,sx,sign.tread,15,.85);
   }
   for(const [i,plaque] of landings.entries()){
-    if(i===level && climb===1){
+    if(i===step && climb===1){
       c.save();c.translate(plaque.x,plaque.y);c.scale(1,.22);glow(c,0,0,plaque.w*.54,.55+flash*.42);c.restore();
     }
-    label(c,ranks[i].name,plaque.x,plaque.y,i===level?19:17,i===level && climb===1?'#713216':'#4d311f','center',true);
+    label(c,ranks[firstRank+i].name,plaque.x,plaque.y,i===step?19:17,i===step && climb===1?'#713216':'#4d311f','center',true);
   }
   for(const [i,x] of sign.pins.entries()){
     const t=clamp((elapsed-550-i*155)/355,0,1),shine=Math.sin(t*Math.PI);

@@ -13,7 +13,7 @@ import { art, spread, mailEnvelope, writtenSheet, readerMail, mailHeight } from 
 import { aruanNote } from './packing-paper.js';
 
 const tabs=['我的职位','本期任务','编辑部的人','往期刊物','苏州讲究'];
-const noteIds=(Object.keys(noteText)            ).sort();
+const noteIds=Object.keys(noteText)            ;
 const ink='#493326',soft='#6a4b35',wine='#8c4132';
 
 function writing(c                         ,s       ,x       ,y       ,size=16,color=ink,align                ='left'){
@@ -89,8 +89,9 @@ export function createPersonnel(profile             ,task               ,replay 
       const r={x:left,y:tabsY,w:title.length*14+9,h:42};
       left+=r.w+2;return r;
     });
-    const rowHeight=(bottom-body-38)/3;
-    const notes=noteIds.map((_,i)=>({x:32+(i%2)*172,y:body+38+(Math.floor(i/2)+.5)*rowHeight-39,w:154,h:78}));
+    const rowHeight=(bottom-body-38)/Math.ceil(noteIds.length/2);
+    const cardHeight=Math.min(78,rowHeight-5);
+    const notes=noteIds.map((_,i)=>({x:32+(i%2)*172,y:body+38+(Math.floor(i/2)+.5)*rowHeight-cardHeight/2,w:154,h:cardHeight}));
     return {top,height,body,bottom,rows,tabs:indexTabs,notes,
       close,issueRows,editions:issueRows.slice(0,data.archive.length),
       replay:{x:78,y:bottom-47,w:234,h:39}};
@@ -190,7 +191,7 @@ export function createPersonnel(profile             ,task               ,replay 
           ]);
         }
         writing(c,current===0?'本期只需带回阿婆的铜铃。':'本段实拍几种交几张，漏拍也能交稿。',38,u.bottom-34,16);
-        writing(c,data.job==='intern-editor'?'早市篇刊登后，转正为助理编辑。':data.job==='editor'?issueLabel(current):'转为编辑 · 晴湾游记 '+data.archive.length+'/4 期',
+        writing(c,data.job==='senior-editor'?'晋升为资深编辑':data.job==='intern-editor'?'早市篇刊登后，转正为助理编辑。':data.job==='editor'?issueLabel(current):'转为编辑 · 晴湾游记 '+data.archive.length+'/4 期',
           38,u.bottom-9,17,wine);
       }
     }
@@ -248,13 +249,13 @@ export function createPersonnel(profile             ,task               ,replay 
         writing(c,(seenNotes.length?'轻点重读 · ':'已收 ')+seenNotes.length+' / '+noteIds.length,355,y+15,14,soft,'right');
         u.notes.forEach((r,i)=>{
           if(seenNotes.includes(noteIds[i])){
-            aruanNote(c,p,noteIds[i],r);
+            aruanNote(c,p,noteText[noteIds[i]],r);
             tape(c,r.x+r.w*.26,r.y+2,31,-.09);
           } else emptyNote(c,r);
         });
       }else{
         const r={x:37,y:y+38+(space-38-160)/2,w:316,h:160};
-        aruanNote(c,p,noteIds[detail],r);tape(c,r.x+r.w*.26,r.y+2,43,-.09);
+        aruanNote(c,p,noteText[noteIds[detail]],r);tape(c,r.x+r.w*.26,r.y+2,43,-.09);
       }
     }
     paper(c,u.close,detail>=0?(tab===4?'返回字条页':'返回目录'):!data.introClosed?'合上档案 · 去早市':'合上档案');

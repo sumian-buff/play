@@ -1,5 +1,5 @@
                                                        
-import { nextLevel } from '../core/game.js';
+import { act, nextLevel } from '../core/game.js';
 import { firstCity } from '../data/city-index.js';
                                                            
 import { drawMap, mapLayout, mapTarget } from './map.js';
@@ -19,6 +19,7 @@ import { hasTicket, railRoute } from './routes.js';
 export function createJourney(profile             ,hooks      ){
   let age=0,busy=false,message='';
   const data=profile.data;
+  const seasonComplete=()=>data.archive.length>=8 && data.seen.includes('suzhou-finale');
   function map(){
     const play=hooks.play() ;
     play.app.album=true;
@@ -60,11 +61,25 @@ export function createJourney(profile             ,hooks      ){
     if(age>=(data.journey==='arrival'?1900:2900))map();
     return true;
   }
+  async function retake(level       ){
+    if(busy || !level)return;
+    busy=true;
+    try{
+      if(hooks.play() .content.city.id!==railRoute.city)await hooks.load(railRoute.city);
+      const play=hooks.play() ;
+      if(play.app.game.phase==='renew-or-home')play.app.game=act(play.content.rules,play.app.game,['home']);
+      play.select(level);
+      if(play.app.game.level===level && play.app.game.phase==='packing' && profile.retake(level)){
+        play.app.album=false;play.pause(hooks.paused());message='';
+      }else message='请先走到拙政园的扇窗前';
+    }catch{message='行李还没备好，轻点重试';}
+    finally{busy=false;hooks.refresh();}
+  }
   function onMap(){return data.city===railRoute.city && !data.inRoom && !!hooks.play()?.app.album;}
   function draw(c                         ,h       ){
     const p=hooks.play() ;
     if(data.journey==='arrival' || data.journey==='train')drawRide(c,h,p.content.pictures,data.journey,age);
-    else if(onMap())drawMap(c,p);
+    else if(onMap())drawMap(c,p,seasonComplete());
     else return false;
     return true;
   }
@@ -72,7 +87,7 @@ export function createJourney(profile             ,hooks      ){
     if(busy)return 'travel-wait';
     if(data.journey==='train')return contains(rideSkip(h),{x,y})?'travel-skip':'travel-wait';
     if(data.journey==='arrival')return 'travel-wait';
-    if(onMap())return 'travel-'+(mapTarget(hooks.play() ,{x,y}) ?? 'wait');
+    if(onMap())return 'travel-'+(mapTarget(hooks.play() ,{x,y},seasonComplete()) ?? 'wait');
     return '';
   }
   function tap(key       ){
@@ -84,6 +99,9 @@ export function createJourney(profile             ,hooks      ){
       case 'travel-wait':break;
       default:{
         const id=key.slice('travel-'.length);
+        if(p.content.city.sections.slice(2).some(s=>s.levels.includes(id)) && !data.seen.includes('suzhou-office-6')){
+          hooks.home();break;
+        }
         p.select(id);
         if(p.app.game.level===id){
           p.app.album=false;profile.journey(null);p.pause(hooks.paused());
@@ -94,9 +112,9 @@ export function createJourney(profile             ,hooks      ){
   }
   function snapshot(h       ){
     if(data.journey==='arrival' || data.journey==='train')return {ride:rideScene(data.journey,age),rideAge:age,rideSkip:rideSkip(h)};
-    if(onMap())return {cityMap:mapLayout(hooks.play() )};
+    if(onMap())return {cityMap:mapLayout(hooks.play() ),seasonComplete:seasonComplete()};
     return {};
   }
-  return {depart,resume,tick,draw,target,tap,snapshot,get status(){return message;},
+  return {depart,retake,resume,tick,draw,target,tap,snapshot,get status(){return message;},
     get riding(){return data.journey==='arrival' || data.journey==='train';}};
 }

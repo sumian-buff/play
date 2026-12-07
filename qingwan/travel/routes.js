@@ -19,5 +19,6 @@ export function hasTicket(data                     ) {
 }
 export function issueLabel(index       ) {
   const issue=issues[index];
+  if(issue.city==='suzhou')return '苏州第 '+issue.number+' 期 · 总第 '+(index+1)+' 期';
   return destinations[issue.city                             ].name+'游记 · 第 '+issue.number+' 期';
 }

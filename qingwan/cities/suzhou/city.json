@@ -12,7 +12,17 @@
     "guanqian-2",
     "guanqian-3",
     "guanqian-4",
-    "guanqian-5"
+    "guanqian-5",
+    "zhuozheng-1",
+    "zhuozheng-2",
+    "zhuozheng-3",
+    "zhuozheng-4",
+    "zhuozheng-5",
+    "tianping-1",
+    "tianping-2",
+    "tianping-3",
+    "tianping-4",
+    "tianping-5"
   ],
   "kinds": [
     "cook",
@@ -123,16 +133,106 @@
       ]
     },
     {
-      "art": "zhuozhengyuan",
+      "art": "zhuozheng",
       "name": "拙政园",
-      "locked": true,
-      "levels": []
+      "levels": [
+        "zhuozheng-1",
+        "zhuozheng-2",
+        "zhuozheng-3",
+        "zhuozheng-4",
+        "zhuozheng-5"
+      ],
+      "card": "stamp-card-zhuozheng",
+      "stamp": "stamp-zhuozheng-clear",
+      "gold": "stamp-zhuozheng-gold",
+      "background": "bg-zhuozheng",
+      "souvenir": "souvenir-window-magnet",
+      "souvenirName": "花窗冰箱贴",
+      "gift": "cat-gift-cattail-cushion",
+      "slots": [
+        0.19,
+        0.356,
+        0.521,
+        0.684,
+        0.848
+      ],
+      "slotY": 0.675,
+      "assets": [
+        "liner-fan-window",
+        "liner-moon-gate",
+        "liner-begonia-window",
+        "cat-sleeping-box",
+        "fan-sleeve",
+        "su-fan-sleeved",
+        "plastic-bag",
+        "odd-fan-bagged",
+        "embroidery-hoop",
+        "silk-thread-fine",
+        "embroidery-done",
+        "fan-window-view",
+        "photo-fan-window",
+        "garden-tea",
+        "garden-tea-set",
+        "lotus-pod-dry",
+        "cat-gift-cattail-cushion",
+        "orange-cat"
+      ]
     },
     {
-      "art": "tianpingshan",
+      "art": "tianping",
       "name": "天平山",
-      "locked": true,
-      "levels": []
+      "levels": [
+        "tianping-1",
+        "tianping-2",
+        "tianping-3",
+        "tianping-4",
+        "tianping-5"
+      ],
+      "card": "stamp-card-tianping",
+      "stamp": "stamp-tianping-clear",
+      "gold": "stamp-tianping-gold",
+      "background": "bg-tianping",
+      "backgroundLift": 14,
+      "souvenir": "souvenir-maple-dome",
+      "souvenirName": "红枫标本玻璃罩",
+      "gift": "cat-gift-maple-mat",
+      "slots": [
+        0.19,
+        0.356,
+        0.521,
+        0.684,
+        0.848
+      ],
+      "slotY": 0.675,
+      "assets": [
+        "maple-leaf",
+        "ginkgo-leaf",
+        "leaf-press-book",
+        "leaf-specimen",
+        "maple-pond",
+        "photo-maple-pond",
+        "maple-fruit",
+        "youle-bookmark",
+        "hairy-crab",
+        "ginger-vinegar",
+        "crab-steamed",
+        "yellow-wine",
+        "wine-warmer",
+        "yellow-wine-warm",
+        "iced-beer",
+        "dongniang",
+        "dried-osmanthus",
+        "dongniang-osmanthus",
+        "lamb-pot",
+        "green-garlic",
+        "lamb-soup",
+        "zaoni-mabing",
+        "haitang-cake",
+        "olive-pit-boat",
+        "odd-crab-cold",
+        "odd-dongniang-boiled",
+        "cat-gift-maple-mat"
+      ]
     }
   ]
 }

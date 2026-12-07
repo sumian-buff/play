@@ -1,5 +1,5 @@
-import { boxMask, interlocks } from '../core/box.js';
-                                                    
+import { boxMask, interlocks, shellRows } from '../core/box.js';
+                                                           
 import { noteText } from '../core/notes.js';
 import { checkRows } from '../core/geometry.js';
                                                       
@@ -9,7 +9,10 @@ import { checkRows } from '../core/geometry.js';
                                                      
                                
                                                            
-                                                                                                                     
+                                                                               
+                                                                                                 
+                      
+                                                   
                               
                                
                   
@@ -36,7 +39,7 @@ export function levelRules(city      , ordered                , masks           
   }
   for (const level of ordered) {
     const {box} = level;
-    const shell = box.rows ?? Array        (box.height).fill('#'.repeat(box.width));
+    const shell = shellRows(box);
     const fittings=box.fittings.map(f => ({...f,id:f.id ?? f.art,rows:masks[f.art]}));
     const {rows} = boxMask({shell:{rows:shell}, fittings});
     for (const [type,paper] of Object.entries(level.tools ?? {})) {
@@ -82,6 +85,7 @@ export function sectionPath(city     , art       ) {
 }
 export const homeArt=['desk-ticket-suzhou','room-manuscript-paper','desk-badge-intern-editor','desk-badge-assistant-editor','desk-badge-editor','personnel-folder','file-paper','reader-postcard','promotion-ribbon','promotion-seal','promotion-stairs','magazine-spread','ferry-cover','photo-pouch','portrait-zhiyi','room-cat'];
 export const portraits=['person-gu','person-xiaoman','person-majun','person-shenli'];
+homeArt.push('desk-badge-senior-editor');
 export function loadPacking(city      , read        )                          {
   const base = 'cities/' + city.id + '/';
   return (async () => {
@@ -99,7 +103,7 @@ export function loadPacking(city      , read        )                          {
       const base=sectionPath(city,section.art);
       if (section.levels.some((id,i) => levels[id].art!==section.art || levels[id].stampSlot!==i)) throw Error('集章卡章位无效');
       for (const type of section.assets) {
-        tasks.push(read.json(base+type+'.json').then(value => { masks[type]=(value               ).rows; }));
+        tasks.push(read.json(base+type+'.json').then(value => { masks[type]=shellRows(value         ); }));
       }
       const stickers=[...section.assets,section.card,section.stamp,section.gold,section.souvenir];
       if (section.art==='market') stickers.push('post-stamp-slot','bag-tag-counter');

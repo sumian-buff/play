@@ -3,8 +3,10 @@ import { drawTutorial } from './tutorial.js';
                                                                  
                                               
                                                      
-import { cardReadMs, clearTiming, glideMs } from './packing-play.js';
+import { cardReadMs, catExitMs, clearTiming, glideMs } from './packing-play.js';
+import { boxMask, shellRows } from '../core/box.js';
 import { canSplit } from '../core/packing.js';
+import { noteText } from '../core/notes.js';
 import { aruanNote, chapterSheet, chapterTicket, clearOnCase, receipt } from './packing-paper.js';
 import { clamp, grip, lift, orientation, shape } from './packing-layout.js';
                                                 
@@ -12,6 +14,7 @@ import { clamp, grip, lift, orientation, shape } from './packing-layout.js';
                                     
 const dark = '#503622', cream = '#fff0d0';
 const shellRims = new WeakMap                 ();
+const catLinings = new WeakMap           ();
                                                 
 const edges = new WeakMap                 ();
 function ink(c     , text        , x        , y        , size        , color = dark) {
@@ -148,6 +151,26 @@ export function drawPacking(c     , play             ) {
   const splitting=held && g?.mode==='drag' && canSplit(content.rules,held);
   const count = game.pieces.filter(p => p.place === 'bag').length;
   const image = (id        , r      ) => c.drawImage(pictures[id],r.x,r.y,r.w,r.h);
+  function cat(r     ,id       ,perched       ) {
+    const elapsed=app.catExit ? app.time-app.catExit.at : app.closed!==null ? catExitMs : 0;
+    const leap=clamp((elapsed-320)/480,0,1), stretch=Math.sin(Math.PI*clamp(elapsed/320,0,1));
+    const roll=app.catRoll===null ? 0 : Math.sin(Math.PI*clamp((app.time-app.catRoll)/540,0,1));
+    const cx=r.x+r.w/2, cy=r.y+r.h/2;
+    const x=cx+(f.x+f.w-r.w*.47-cx)*leap, y=cy+(f.y+2-cy)*leap-Math.sin(leap*Math.PI)*r.h*.95;
+    c.save();c.translate(x,y);c.rotate(roll*.36-Math.sin(leap*Math.PI)*.22);
+    c.scale(1+stretch*.26,1-stretch*.16);
+    if (roll>0) {
+      c.beginPath();c.moveTo(r.w*.27,r.h*.22);
+      c.quadraticCurveTo(r.w*.63,r.h*.44,r.w*(.45+.12*roll),r.h*(.13-.37*roll));
+      c.strokeStyle='#c87e41';c.lineWidth=r.w*.12;c.lineCap='round';c.stroke();
+    }
+    if (leap===1 && perched==='orange-cat') {
+      const sprite=pictures[perched]                    ;
+      // Leave the ferry crate below its paws out of the suitcase scene.
+      c.drawImage(sprite,0,0,sprite.width,sprite.height*.826,-r.w/2,-r.h/2,r.w,r.h);
+    } else image(leap===1?perched:id,{x:-r.w/2,y:-r.h/2,w:r.w,h:r.h});
+    c.restore();
+  }
   function tag(r      , text        , size = 15) {
     image('reset-tag',r);
     // Long pair names (e.g. two Suzhou photo items) shrink to stay inside the tag, right of its ring.
@@ -199,8 +222,9 @@ export function drawPacking(c     , play             ) {
   const sealed=app.closed!==null, age=play.clearAge();
   c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
   const bg = pictures[section.background]                    ;
-  const bgScale = Math.max(390/bg.width,app.height/bg.height);
-  c.drawImage(bg,(390-bg.width*bgScale)/2,(app.height-bg.height*bgScale)/2,bg.width*bgScale,bg.height*bgScale);
+  const lift = app.height<760 ? section.backgroundLift ?? 0 : 0;
+  const bgScale = Math.max(390/bg.width,(app.height+lift)/bg.height);
+  c.drawImage(bg,(390-bg.width*bgScale)/2,(app.height+lift-bg.height*bgScale)/2-lift,bg.width*bgScale,bg.height*bgScale);
   const clock = play.clock();
   const dusk = clamp(1-clock.fraction*level.dayMs/90000,0,1);
   if (dusk) {
@@ -208,6 +232,13 @@ export function drawPacking(c     , play             ) {
     c.fillStyle = 'rgba(54,57,103,'+dusk*dusk*.46+')'; c.fillRect(0,0,390,app.height);
   }
   chapterTicket(c,play,u.card,section);
+  if (level.sign && !sealed) {
+    const {text,style}=level.sign, w=Math.max(105,text.length*13+22);
+    const x=(390-w)/2,y=f.y-31;
+    c.save();c.fillStyle=style==='red'?'#994936':style==='slate'?'#4a5249':'#ad794a';
+    c.fillRect(x,y,w,24);c.strokeStyle='#78533a';c.strokeRect(x+2,y+2,w-4,20);
+    ink(c,text,195,y+12,13,'#fff2d7');c.restore();
+  }
   pocketWatch(c,u.clock,clock,app.time);
   image('post-stamp-slot',u.post);
   const postLabel = game.phase === 'packing' ? '取回 ' : '已寄 ';
@@ -227,11 +258,12 @@ export function drawPacking(c     , play             ) {
     // The painted case has rounded inner corners. Use its fabric inside the actual board.
     const lining = pictures.case                    ;
     c.drawImage(lining,lining.width*.13,lining.height*.15,lining.width*.74,lining.height*.70,b.x,b.y,b.w,b.h);
-    if (level.box.rows) {
-      let rim = shellRims.get(level.box.rows);
+    if (level.box.rows || level.box.bands) {
+      const shell=shellRows(level.box);
+      let rim = shellRims.get(shell);
       if (!rim) {
-        rim = shape(level.box.rows.map(row => row.replace(/[.#]/g, ch => ch === '.' ? '#' : '.')),0);
-        shellRims.set(level.box.rows,rim);
+        rim = shape(shell.map(row => row.replace(/[.#]/g, ch => ch === '.' ? '#' : '.')),0);
+        shellRims.set(shell,rim);
       }
       stampShape(c,rim.spans,b.x,b.y,b.cell,'rgba(66,43,31,.82)');
     }
@@ -239,11 +271,22 @@ export function drawPacking(c     , play             ) {
       const s = shape(masks[part.art],0);
       c.save();
       if (app.pairHint?.fittings.includes(part.id ?? part.art)) { c.shadowColor='#ffdb67'; c.shadowBlur=14; }
-      image(part.art,{x:b.x+part.x*b.cell,y:b.y+part.y*b.cell,w:s.w*b.cell,h:s.h*b.cell});
+      const rect={x:b.x+part.x*b.cell,y:b.y+part.y*b.cell,w:s.w*b.cell,h:s.h*b.cell};
+      if (part.interaction==='sleeping-cat') { if (!app.catExit && !sealed) cat(rect,part.art,part.perchedArt); }
+      else image(part.art,rect);
       c.restore();
     }
     c.save();
-    traceOutline(c,content.rules.levels[game.level].box,b.x,b.y,b.cell);
+    let outline=content.rules.levels[game.level].box;
+    if (level.box.fittings.some(part=>part.interaction==='sleeping-cat')) {
+      // Stitch the lining and woodwork; the cat moves independently of the fabric.
+      if (!catLinings.has(outline)) {
+        const fittings=level.box.fittings.filter(p=>!p.interaction).map(p=>({...p,id:p.id??p.art,rows:masks[p.art]}));
+        catLinings.set(outline,boxMask({shell:{rows:shellRows(level.box)},fittings}).rows);
+      }
+      outline=catLinings.get(outline) ;
+    }
+    traceOutline(c,outline,b.x,b.y,b.cell);
     c.strokeStyle='#362c22'; c.lineWidth=2.5; c.stroke();
     c.setLineDash([2.6,2]); c.strokeStyle='#e9ca94'; c.lineWidth=1.3; c.stroke(); c.restore();
     const clue = app.hint;
@@ -280,6 +323,13 @@ export function drawPacking(c     , play             ) {
     c.beginPath(); c.moveTo(f.x+11,seam); c.lineTo(end,seam);
     c.strokeStyle='#4c3826'; c.lineWidth=3; c.stroke();
     c.setLineDash([1.4,2.3]); c.lineWidth=2; c.strokeStyle='#ecc27a'; c.stroke(); c.setLineDash([]);
+  }
+  if (app.catExit || sealed) {
+    const part=level.box.fittings.find(f=>f.interaction==='sleeping-cat');
+    if (part) {
+      const s=shape(masks[part.art],0);
+      cat({x:b.x+part.x*b.cell,y:b.y+part.y*b.cell,w:s.w*b.cell,h:s.h*b.cell},part.art,part.perchedArt);
+    }
   }
   if (sealed) {
     if (age>=clearTiming.buckle) straps(c,b,age-clearTiming.buckle);
@@ -404,7 +454,7 @@ export function drawPacking(c     , play             ) {
     const x=37+entrance*330, y=clamp(b.y+b.h*.53-75,85,app.height-170);
     c.fillStyle='rgba(48,33,25,.24)'; c.fillRect(0,0,390,app.height);
     c.save(); c.translate(x,y); c.rotate(-.035); shadow(c,7);
-    aruanNote(c,pictures,app.card.id,{x:0,y:0,w:316,h:160});
+    aruanNote(c,pictures,app.card.id ? noteText[app.card.id] : app.card.text,{x:0,y:0,w:316,h:160});
     if (age>=cardReadMs) ink(c,'轻点收起',165,137,12,'#815c43');
     c.restore();
   }

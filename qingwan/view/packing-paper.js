@@ -1,8 +1,6 @@
 const copy = {"lessons":{"cook":"按住米饭，拖到海苔上做饭团","pack":"把饭团拖进箱子","rotate":"点一下物件，转 90 度","hold":"按住袋中物件，看真实大小","photo":"按住相机，拖到灯塔上"},"shoot":"用相机拍下","empty":"相纸用完了","packCamera":"相机要装进箱子","home":"回小屋","carryHome":"提箱回小屋","shortSection":{"market":"早市","lighthouse":"灯塔","night-market":"夜市","ferry":"渡轮"},"choose":"选关","clear":"封箱！","skipClear":"轻点收好","record":"新纪录","next":"下一关 ›","replay":"重玩"};
 import { nextLevel } from '../core/game.js';
 import { runProducts } from '../core/packing.js';
-import { noteText } from '../core/notes.js';
-                                               
                                                          
                                                      
 import { clamp } from './packing-layout.js';
@@ -25,16 +23,17 @@ function paper(c    ,r     ) {
   c.strokeRect(r.x+5,r.y+5,r.w-10,r.h-10);
 }
 /** The clipping in the binder uses the same printed slip; reflow the ink at thumbnail size. */
-export function aruanNote(c    ,pictures         ,id       ,r     ) {
+export function aruanNote(c    ,pictures         ,message       ,r     ) {
   const sheet=pictures['aruan-note'] ?? pictures['reset-tag'];
   if (sheet) c.drawImage(sheet,r.x,r.y,r.w,r.h);
   c.shadowColor='transparent';
-  const [body,signature]=noteText[id].split('——');
-  const size=Math.max(12,18*r.w/316), leading=Math.max(size+2,r.h*25/160);
-  const rows=lines(c,body,r.w*232/316,size,true);
-  const start=r.y+Math.min(r.h*46/160,r.h*.75-(rows.length-1)*leading-size);
+  const [body,signature='阿沅']=message.split('——');
+  let size=r.w<200?12:18;
+  let rows=lines(c,body,r.w*.76,size,true);
+  while ((rows.length+1)*(size+2)>r.h*.89 && size>9) rows=lines(c,body,r.w*.76,--size,true);
+  const leading=size+2, start=r.y+(r.h-rows.length*leading)/2;
   rows.forEach((row,i)=>label(c,row,r.x+r.w*53/316,start+i*leading,size,'#503622','left',true));
-  label(c,'——'+signature,r.x+r.w*271/316,Math.max(r.y+r.h*.70,start+(rows.length-1)*leading+size+2),
+  label(c,'——'+signature,r.x+r.w*271/316,start+rows.length*leading,
     Math.max(11,16*r.w/316),'#503622','right',true);
 }
 export function chapterTicket(c    ,play            ,r     ,section        ) {

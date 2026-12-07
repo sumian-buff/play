@@ -4,7 +4,7 @@ import { interlocks } from '../core/box.js';
                                             
 import { recordNote } from '../core/notes.js';
                                                             
-import { conflicts, nearestFit, turnedPose } from '../core/geometry.js';
+import { conflicts, inside, nearestFit, turnedPose } from '../core/geometry.js';
                                                        
                                                             
 import { canPost, canSplit, recipeFor, spaceFor } from '../core/packing.js';
@@ -24,7 +24,7 @@ import { currentLesson } from './tutorial.js';
                          
                              
  
-                                                                  
+                                                                          
                                  
                                                                                
                                                                                                                  
@@ -35,8 +35,10 @@ import { currentLesson } from './tutorial.js';
                                                                                        
                                                                                 
  
+                                                                                       
 export const glideMs = 115;
 export const cardReadMs = 2400;
+export const catExitMs = 940;
 export const clearTiming = {
   lid:260, buckle:290, banner:490, stars:[930,1240,1550], stamp:1910,
   receipt:2180, ready:2560, souvenir:3060, depart:4500
@@ -63,7 +65,8 @@ export function createPlay(content                , feedback          , now     
     parcels: false, postedOnce: initial.pieces.some(p => p.place === 'post'), failures: 0, idle: 0, offered: false,
     hint: null                                                                  , album:false, page:city.sections.indexOf(sectionFor(initial.level)),
     ad: false, landing: null                                     ,
-    card:null                                           ,
+    card:null             ,
+    catRoll:null               , catExit:null                                ,
     seam:null                                ,
     pairHint:null                                            ,
     cooked: null                                                     , note: null                                                        ,
@@ -78,6 +81,13 @@ export function createPlay(content                , feedback          , now     
   const ui = () => packingLayout(content, app.game, app.height, app.scroll);
   const lesson = () => currentLesson(app.game,feedback.profile?.data.learned ?? []);
   const level = () => levels[app.game.level];
+  const sleepingCat=()=>level().box.fittings.find(f=>f.interaction==='sleeping-cat');
+  function openingNote() {
+    const text=level().openingNote;
+    if (text && app.game.phase==='packing' && !app.game.splitCount &&
+        app.game.pieces.every(p=>p.place==='bag' && !p.made && !p.bagTurn)) app.card={text,at:app.time};
+  }
+  openingNote();
   const seams = () => interlocks(rules,app.game.level);
   const onward = () => city.levels[(city.levels.indexOf(app.game.level)+1)%city.levels.length];
   const sectionEnd = () => app.game.level===sectionFor(app.game.level).levels.at(-1);
@@ -151,11 +161,13 @@ export function createPlay(content                , feedback          , now     
     return true;
   }
   function zipProgress() {
+    if (app.catExit?.pull===1) return 1;
     if (app.closed !== null) return app.zipFrom + (1-app.zipFrom) * clamp(clearAge()/clearTiming.lid,0,1);
+    if (app.catExit) return app.catExit.pull;
     if (app.gesture?.mode === 'zip') return app.gesture.travel;
     return app.zipBack ? app.zipBack.from * (1-clamp((app.time-app.zipBack.at)/170,0,1))**3 : 0;
   }
-  const lidProgress = zipProgress;
+  const lidProgress = () => sleepingCat() ? (app.closed===null ? 0 : clamp(clearAge()/clearTiming.lid,0,1)) : zipProgress();
   function zipTick(g         ) {
     const notch = Math.floor(g.travel * ui().track.teeth + 1e-9);
     g.notch = Math.min(g.notch, notch);
@@ -164,11 +176,19 @@ export function createPlay(content                , feedback          , now     
       feedback.sound('zip', .32); feedback.vibrate();
     }
   }
-  function closeZip(from        ) {
+  function seal(from        ,at=app.time) {
     if (!action(['seal'])) return false;
-    app.zipFrom = from; app.closed = app.time;
+    app.zipFrom = from; app.closed = at;
     note(copy.skipClear,Infinity);
     if (from === 1) { feedback.sound('latch'); feedback.vibrate(); }
+    return true;
+  }
+  function closeZip(from       ) {
+    if (!sleepingCat()) return seal(from);
+    checkpoint();
+    if (app.game.phase!=='packing' || remaining()) return false;
+    app.catRoll=null;
+    app.catExit={at:app.time,pull:from};
     return true;
   }
   function updateClear(previous       ) {
@@ -251,6 +271,12 @@ export function createPlay(content                , feedback          , now     
     if (app.paused || app.ad || app.album) return;
     const previous = app.time, beforeClock = clock().second;
     app.time += elapsed;
+    if (app.catRoll!==null && app.time-app.catRoll>=540) app.catRoll=null;
+    if (app.catExit && app.closed===null) {
+      const at=app.catExit.at+catExitMs;
+      if (app.time>=at && seal(0,at)) updateClear(previous);
+      return;
+    }
     if (app.seam && app.time-app.seam.at>=380) app.seam=null;
     if (app.card) {
       if (app.cooked && app.time-app.cooked.at>=650) app.cooked=null;
@@ -336,6 +362,8 @@ export function createPlay(content                , feedback          , now     
     app.note = app.cooked = app.landing = app.zipBack = app.hint = app.shake = null;
     app.glide = null;
     app.pairHint=app.seam=app.card=null;
+    app.catRoll=app.catExit=null;
+    openingNote();
     app.scroll = app.speed = pending = 0; app.parcels = app.album = false;
     app.page=city.sections.indexOf(sectionFor(id));
   }
@@ -395,10 +423,16 @@ export function createPlay(content                , feedback          , now     
       if (p.pose) app.gesture.grab = { x:(pos.x-u.board.x)/u.board.cell-p.pose.x, y:(pos.y-u.board.y)/u.board.cell-p.pose.y };
       if (app.glide?.id === p.id) app.glide = null;
     }
+    else if (onCat(pos)) app.gesture=begin('cat',pos);
     else if (contains(u.bag,pos)) app.gesture = begin('scroll',pos);
+  }
+  function onCat(pos      ) {
+    const cat=sleepingCat(), b=ui().board;
+    return cat && inside(content.masks[cat.art],Math.floor((pos.x-b.x)/b.cell)-cat.x,Math.floor((pos.y-b.y)/b.cell)-cat.y);
   }
   function move(g         , pos       ) {
     const dx = pos.x-g.sx, dy = pos.y-g.sy, p = piece(g.id);
+    if (g.mode==='cat' && Math.hypot(dx,dy)*app.scale>=6) g.mode='ignore';
     if (g.mode === 'zip') {
       g.moved ||= Math.hypot(dx,dy)>=8;
       if (g.pull && g.moved) {
@@ -439,6 +473,7 @@ export function createPlay(content                , feedback          , now     
   }
   function release(g         , pos       ) {
     const p = piece(g.id), v = app.preview;
+    if (g.mode==='cat' && onCat(pos)) app.catRoll=app.time;
     if (g.mode === 'scroll' && app.time-g.movedAt<=90) app.speed = g.speed;
     if (g.mode === 'zip') {
       if (!g.moved && contains(ui().zip,pos)) closeZip(0);
@@ -509,7 +544,7 @@ export function createPlay(content                , feedback          , now     
     if (app.ad && kind === 'down' && contains(ui().assist,{x,y})) {
       rewardToken++; app.ad = false; last = now(); note('已取消帮摆'); return;
     }
-    if (app.paused || app.ad) return;
+    if (app.paused || app.ad || (app.catExit && app.closed===null)) return;
     const pos = {x,y};
     if (kind === 'down') { down(pos); return; }
     const g = app.gesture;

@@ -42,6 +42,10 @@ export function openProfile(store      ) {
   } catch { /* Start a new profile for unreadable storage. */ }
   function persist() { try { store.set(profileKey,JSON.stringify(data)); } catch { /* Keep live progress. */ } }
   function current() {return data.stage==='none'?Math.min(issues.length-1,data.archive.length):data.issue;}
+  function catchUp(){
+    return issues.slice(4,Math.min(6,data.archive.length)).flatMap(issue=>
+      issue.office && !data.seen.includes(issue.office)?[issue.office]:[]);
+  }
   function observe(task           ) {
     const signature=[current(),task.cleared,Number(task.owned),...task.photos].join('/');
     if (signature===data.progress) return;
@@ -56,7 +60,7 @@ export function openProfile(store      ) {
     },
     enterRoom(run       ,task           ) {
       data.inRoom=true; data.returns[data.city]=run; data.journey=null;
-      if (data.stage==='none' && data.archive.length<issues.length && task.issue===data.archive.length && task.finished) {
+      if (data.stage==='none' && data.archive.length<issues.length && task.issue===data.archive.length && task.available && task.finished && !task.missingPhotoLevel && !catchUp().length) {
         data.issue=data.archive.length; data.stage='collect'; data.subject=false; data.selected=[]; data.unread=true;
       }
       persist();
@@ -77,7 +81,10 @@ export function openProfile(store      ) {
     written(){if(data.stage==='writing'){data.stage='ready'; persist();}},
     submit(task           ){
       if(data.stage!=='ready' || data.issue!==data.archive.length || !task.available || task.issue!==data.issue) return;
-      data.archive.push({photos:[...data.selected],souvenir:task.section.souvenir});
+      const {requiredPhoto,archivePhoto}=issues[data.issue];
+      if(requiredPhoto && (!task.finished || !data.subject || task.missingPhotoLevel || !task.photos.includes(requiredPhoto) || !data.selected.includes(requiredPhoto) || catchUp().length))return;
+      const photos=archivePhoto && requiredPhoto?[archivePhoto,requiredPhoto]:[...data.selected];
+      data.archive.push({photos,souvenir:task.section.souvenir});
       data.stage='published';data.unread=true;persist();
     },
     startPin(){if(data.stage==='published'){data.stage='pinning';persist();}},
@@ -89,7 +96,13 @@ export function openProfile(store      ) {
     },
     finishPromotion(){if(data.stage==='promotion'){data.stage='stories';persist();}},
     finishStories(){if(data.stage==='stories'){data.stage='none';data.subject=false;data.selected=[];persist();}},
-    remainingStories(){return [issues[data.issue].office,...issues[data.issue].home].filter((id)             =>!!id && !data.seen.includes(id));},
+    catchUp,
+    retake(level       ){
+      if(!issues[current()].requiredPhoto || !level || !['none','collect','ready','writing'].includes(data.stage))return false;
+      data.stage='none';data.subject=false;data.selected=[];
+      data.city='suzhou';data.journey=null;data.inRoom=false;data.leftRoom=true;persist();return true;
+    },
+    remainingStories(){return [...new Set([...catchUp(),issues[data.issue].office,...issues[data.issue].home])].filter((id)             =>!!id && !data.seen.includes(id));},
     readFile(){data.unread=false;persist();},
     closeIntro(){data.introClosed=true;persist();},
     toggleMute(){data.muted=!data.muted;persist();},

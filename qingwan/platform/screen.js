@@ -16,8 +16,9 @@ import { createMangaPlayer } from '../story/manga.js';
                                                      
 import { assignment, progressLine, issues, receiveSubject } from '../core/editorial.js';
 import { createPersonnel, redDot } from '../view/personnel.js';
+import { suzhouFile } from '../story/suzhou-file.js';
 import { promotionBeat } from '../view/publication.js';
-import { panel, label } from '../view/story-art.js';
+import { panel, label, paper } from '../view/story-art.js';
 import { createRoom } from '../view/home.js';
 import { roomArt } from '../data/room-art.js';
                                                        
@@ -123,9 +124,10 @@ export function mount(canvas         , host      , announce                     
     if (!player && play) audio.music(profile.data.inRoom ?
       (['collect','writing','ready'].includes(profile.data.stage)?'writing':'home') : play.content.city.id===railRoute.city?'qingwan':play.level().art         );
   }
-  const task=()=>assignment(play .content,play .app.game,profile.current());
+  let awayGame          =null;
+  const task=()=>assignment(play .content,play .app.game,profile.current(),awayGame,library.catalog('suzhou'));
   const replay=(id       )=>startStories(stories.filter(s=>s.id===id));
-  const file=createPersonnel(profile,task,replay,host);
+  const file=suzhouFile(createPersonnel(profile,task,replay,host),profile,task,level=>void journey.retake(level));
   let notePaper                                     ;
   function openFile(tab=1){
     file.open(tab);play?.pause(true);
@@ -148,7 +150,7 @@ export function mount(canvas         , host      , announce                     
     refresh(){lastTime=host.now();sceneMusic();paint();announce?.(visibleState());},
     home:showRoom,file:()=>openFile(),paused:()=>hidden
   });
-  const room=createRoom(profile,()=>play .app.game,task,audio.sound,journey.depart,replay,afterPrint,()=>openFile(0),()=>journey.status);
+  const room=createRoom(profile,()=>play .app.game,task,audio.sound,journey.depart,replay,afterPrint,()=>openFile(0),()=>journey.status,journey.retake);
   const prepareRoomArt=roomArt(host,host.download);
   function showRoom() {
     const p=play ,original=p.app.game,game=receiveSubject(original,task());
@@ -188,6 +190,7 @@ export function mount(canvas         , host      , announce                     
       draw(ctx ,area.height,state,titleArt?.[0],titleArt?.[1],titleBg,titleTime);
       if (state.phase==='station') drawMusicTag(ctx ,area.height);
     }
+    if(player?.kind==='manga' && player.readThrough)paper(ctx ,controls().skip,'继续 ›');
     if(player || file.tab<0)drawSpeaker(ctx ,controls().speaker,profile.data.muted);
     if (creditsOpen) drawMusicCredits(ctx ,area.height);
     ctx .restore();
@@ -208,7 +211,8 @@ export function mount(canvas         , host      , announce                     
         if (cursor<queue.length) { begin(); return; }
         player=null; area=sceneArea(); images.clear(); lastShot=null; after?.(); play .pause(hidden || journey.riding || profile.data.inRoom || file.tab>=0 || !!player); sceneMusic(); announce?.(visibleState()); paint();
       }
-      player='pages' in script ? createMangaPlayer(script,output,finished,mangaImage) : createPlayer(script,output,finished);
+      const readThrough=['suzhou-office-6','suzhou-finale'].includes(script.id) && !profile.data.seen.includes(script.id);
+      player='pages' in script ? createMangaPlayer(script,output,finished,mangaImage,readThrough) : createPlayer(script,output,finished);
       area=sceneArea();
       lastTime=host.now(); announce?.(visibleState()); paint();
     }
@@ -261,6 +265,7 @@ export function mount(canvas         , host      , announce                     
     if(play)library.remember(play.content,profile.data.archive);
     const content=await library.load(id,profile.data.archive),{city}=content;
     const slot=citySave(host,id);
+    awayGame=id==='qingwan'?citySave(host,'suzhou').restored:null;
     saveBox=slot.write;
     play = createPlay(content,{...host, profile, home:showRoom, sound:audio.sound, save(game) {
       profile.observe(assignment(content,game,profile.current()));
@@ -276,6 +281,10 @@ export function mount(canvas         , host      , announce                     
     if (next.phase==='city') {
       void loadAudio('music'); void loadAudio('music2');
       function resume() {
+        const backlog=profile.catchUp();
+        if(backlog.length && profile.data.stage==='none'){
+          startStories(stories.filter(s=>backlog.includes(s.id)),resume);return;
+        }
         if(journey.resume())return;
         if(!profile.data.introClosed){openFile();return;}
         if(profile.data.inRoom || play .app.game.phase==='home'){showRoom();return;}

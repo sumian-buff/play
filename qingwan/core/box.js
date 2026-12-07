@@ -3,6 +3,35 @@ import { contourFaces, fits, footprint, freeMap } from './geometry.js';
                                                
 
                                     
+                        
+                                             
+                                                                                 
+                     
+ 
+const shells=new WeakMap            ();
+export function shellRows(shell      )      {
+  if (shell.rows) return shell.rows;
+  const cached=shells.get(shell);
+  if (cached) return cached;
+  const {width,height,bands}=shell;
+  const rows         =[];
+  if (!bands) rows.push(...Array        (height).fill('#'.repeat(width)));
+  else for (const [repeat,...runs] of bands) {
+    if (!Number.isSafeInteger(repeat) || repeat<1 || rows.length+repeat>height || runs.length%2)
+      throw Error('箱底重复行无效');
+    let row='';
+    for (let i=0;i<runs.length;i+=2) {
+      const x=runs[i], length=runs[i+1];
+      if (!Number.isSafeInteger(x) || !Number.isSafeInteger(length) || x<row.length || length<1 || x+length>width)
+        throw Error('箱底格段无效');
+      row+='.'.repeat(x-row.length)+'#'.repeat(length);
+    }
+    rows.push(...Array        (repeat).fill(row.padEnd(width,'.')));
+  }
+  if (rows.length!==height) throw Error('箱底高度不符');
+  shells.set(shell,rows);
+  return rows;
+}
                                                                           
                                                                   
 
@@ -16,6 +45,8 @@ export function boxMask(box     )       {
                                                                                                         
                                 
                                                                      
+                                                                                   
+                                                           
  
                                                             
                                                    

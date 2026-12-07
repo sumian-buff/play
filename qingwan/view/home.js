@@ -24,8 +24,9 @@ const mid=(r     )=>r.x+r.w/2;
 const mix=(a       ,b       ,t       )=>a+(b-a)*t;
 const surfaceScale                                =roomCollection.surfaceScale;
 const pinAt=480,mergeAt=1250,mergeMs=540;
+const phoneStories                      ={...copy.stories,'suzhou-finale':'冬至夜 · 回家'};
 export function createRoom(profile             ,game         ,task               ,sound                   ,
-    depart                       ,replay                  ,stories         ,file         ,travelStatus           =()=>''){
+    depart                       ,replay                  ,stories         ,file         ,travelStatus           =()=>'',retake                     =()=>{}){
   const data=profile.data,room=data.room,cam=roomCamera(),project=cam.project;
   const spriteAspects=new Map               ();
   let age=0,clock=0,phone=false,selected='',splashMs=0,fade=1;
@@ -73,8 +74,10 @@ export function createRoom(profile             ,game         ,task              
       const occupant=item && def?{key:item.key,def,sprite:standingRect(def.image,r,def.displayHeight*depth*scale,p?.[def.image] ?? p?.[def.id])}:null;
       return {...r,id:s.id,occupant};
     });
-    const phoneRows=data.seen.filter(id=>Object.hasOwn(copy.stories,id)).map((id,i)=>({id,x:66,y:h*(.172+i*.051),w:258,h:h*.051}));
-    return {center:cam.center,wall,subject,manuscript:desk,pouch:project(hotspots.pouch),badge:project(hotspots.badge),
+    const seen=data.seen.filter(id=>Object.hasOwn(phoneStories,id)),rowH=Math.min(.051,.59/seen.length);
+    const phoneRows=seen.map((id,i)=>({id,x:66,y:h*(.172+i*rowH),w:258,h:h*rowH}));
+    const retakeButton=a.finished && a.missingPhotoLevel?{x:48,y:h-62,w:294,h:40}:null;
+    return {center:cam.center,wall,subject,retakeButton,manuscript:desk,pouch:project(hotspots.pouch),badge:project(hotspots.badge),
       phoneRect:project(hotspots.phone),phoneRows,phoneClose:{x:105,y:h*.775,w:180,h:h*.065},envelope:project(hotspots.envelope),
       cat:project(hotspots.cat),suitcase:project(hotspots.suitcase),ticket,local,can:project(hotspots['watering-can']),basket:project(hotspots.basket),
       pots,slots,
@@ -87,6 +90,7 @@ export function createRoom(profile             ,game         ,task              
     const u=layout(h),hit=(r          )=>!!r && contains(r,point);
     if(phone)return u.phoneRows.find(hit)?.id ?? (hit(u.phoneClose)?'close':'');
     if(menu)return u.buttons.find(hit)?.id ?? (hit(panelLayout(menu,room,h).card)?'':'close');
+    if(hit(u.retakeButton))return 'retake';
     if(data.stage==='promotion')return 'fast';
     if(data.stage==='published')return age>=printContinueMs?'continue-print':'';
     if(['writing','pinning','stories'].includes(data.stage))return '';
@@ -179,6 +183,7 @@ export function createRoom(profile             ,game         ,task              
     }else if(action==='cat')say('胖橘眯着眼，蹭了蹭我的手。');
     else if(action.startsWith('clip/'))menu={kind:'edition',entries:[u.clippings[Number(action.slice(5))].entry],page:0};
     else if(action.startsWith('column/'))menu={kind:'edition',entries:u.columns[Number(action.slice(7))].board.entries,page:0};
+    else if(action==='retake'){const level=task().missingPhotoLevel;if(level)retake(level);}
     else if(action==='phone')phone=true;
     else if(action==='file')file();
     else if(action==='case' || action==='local')depart(action==='local');
@@ -371,10 +376,11 @@ export function createRoom(profile             ,game         ,task              
         rows.forEach((s,i)=>label(c,s,195,y+5+i*22,16,'#59412f','center',true));
       }
     }
+    if(u.retakeButton && !phone && !menu)paper(c,u.retakeButton,'需补拍 · 返回第 12 关拍扇窗  ›');
     if(phone){
       panel(c,48,h*.09,294,h*.78,17,'#493d36');panel(c,56,h*.104,278,h*.752,12,'#dfdfca');
       label(c,copy.phone,195,h*.142,19,'#374b42','center',true);
-      for(const r of u.phoneRows)label(c,copy.stories[r.id                             ],195,r.y+r.h/2,15,'#513d2e','center',true);
+      for(const r of u.phoneRows)label(c,phoneStories[r.id],195,r.y+r.h/2,15,'#513d2e','center',true);
       paper(c,u.phoneClose,copy.close);
     }
     if(menu)drawPanel(c,p,menu,room,h);
