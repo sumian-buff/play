@@ -19,6 +19,15 @@ function ink(c     , text        , x        , y        , size        , color = d
   c.font = '600 '+size+'px "Kaiti SC", STKaiti, KaiTi, "FangSong", serif';
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text,x,y);
 }
+/** Bag names sit under each tile: shrink a long name, then wrap it, so it never runs into the neighbour's. */
+function inkFit(c     , text        , x        , y        , maxW        ) {
+  const width = (size        , s        ) => {
+    c.font = '600 '+size+'px "Kaiti SC", STKaiti, KaiTi, "FangSong", serif'; return c.measureText?.(s)?.width ?? 0;
+  };
+  for (const size of [13,12,11]) if (width(size,text) <= maxW) return ink(c,text,x,y,size);
+  const cut = Math.ceil(text.length/2), size = width(11,text.slice(0,cut)) <= maxW ? 11 : 10;
+  ink(c,text.slice(0,cut),x,y-6,size); ink(c,text.slice(cut),x,y+6,size);
+}
 function shadow(c     , blur = 4) {
   c.shadowColor = 'rgba(63,35,20,.42)'; c.shadowOffsetY = 2; c.shadowBlur = blur;
 }
@@ -140,7 +149,12 @@ export function drawPacking(c     , play             ) {
   const count = game.pieces.filter(p => p.place === 'bag').length;
   const image = (id        , r      ) => c.drawImage(pictures[id],r.x,r.y,r.w,r.h);
   function tag(r      , text        , size = 15) {
-    image('reset-tag',r); ink(c,text,r.x+r.w*.55,r.y+r.h*.52,size);
+    image('reset-tag',r);
+    // Long pair names (e.g. two Suzhou photo items) shrink to stay inside the tag, right of its ring.
+    c.font = '600 '+size+'px "Kaiti SC", STKaiti, KaiTi, "FangSong", serif';
+    const room = r.w*.8, wide = c.measureText?.(text)?.width ?? 0;
+    if (wide > room) size = Math.max(10,Math.floor(size*room/wide));
+    ink(c,text,r.x+r.w*.55,r.y+r.h*.52,size);
   }
   function piece(p       , cx        , cy        , k        , effects = true) {
     const turn = orientation(p), s = shape(masks[p.type],0);
@@ -305,7 +319,7 @@ export function drawPacking(c     , play             ) {
       if (held?.id === p.id && (g?.mode === 'press' || g?.mode === 'drag')) c.globalAlpha = .28;
       if (v?.target === p.id) { c.shadowColor = '#fff1bb'; c.shadowBlur = 12; }
       piece(p,tile.x+tile.w/2,tile.y+(tile.h-16)/2,u.bagCell);
-      ink(c,level.items[p.type],tile.x+tile.w/2,tile.y+tile.h-9,13); c.restore();
+      inkFit(c,level.items[p.type],tile.x+tile.w/2,tile.y+tile.h-9,tile.w-4); c.restore();
     }
     c.restore();
     if (u.maxScroll) {
